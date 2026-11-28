@@ -62,6 +62,12 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [App Store Keyword Rank Alerts](./workflows/app-store-keyword-rank-alerts/)
+
+Checks where your iOS apps rank for your App Store keywords every morning, keeps the history in an n8n Data Table and sends one Slack message listing the ranks that moved. Nothing is sent when nothing changed.
+
+**Tech Stack**: n8n Schedule Trigger, Code and Data Table nodes + [Apify node](https://www.npmjs.com/package/@apify/n8n-nodes-apify) + Slack. Needs an [Apify](https://apify.com) account (free plan available; the keyword tool is pay per result). Also on the n8n template library: [n8n.io/workflows/23554](https://n8n.io/workflows/23554).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
