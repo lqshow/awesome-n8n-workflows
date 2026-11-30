@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [AI Gmail inbox triage](./workflows/ai-gmail-inbox-triage/)
+
+Categorizes new Gmail as urgent, sales lead, support, billing, or spam/other, saves a draft reply in the same thread (never auto-sends), and posts urgent or unreadable mail to Slack. Optional Airtable log. Includes a [demo walkthrough](./workflows/ai-gmail-inbox-triage/DEMO.md) and five fictional sample emails.
+
+**Key Features**: Draft-only replies (never auto-sent), JSON parse fallback so bad model output is not dropped, prompt-injection-resistant spam path, Slack only for urgent or failed parses
+
+**Tech Stack**: n8n built-in nodes + Gmail OAuth2 + OpenAI (gpt-4o-mini, swappable) + Slack + optional Airtable. Canonical source: [austin-automates/n8n-ai-inbox-triage](https://github.com/austin-automates/n8n-ai-inbox-triage).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
