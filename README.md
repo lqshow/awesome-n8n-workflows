@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [B2B Domain Tech-Stack, Email & DNS Enricher](./workflows/b2b-domain-tech-contact-enricher/)
+
+Enriches a batch of company domains with public business contacts, 75+ tech-stack fingerprints, parallel DNS MX/SPF/DMARC intelligence, and lead readiness scores, flattening results into CRM-ready columns. Includes [sample HTTP request and output](./workflows/b2b-domain-tech-contact-enricher/DEMO.md).
+
+**Key Features**: Built-in n8n nodes only, `$env.APIFY_TOKEN` secret hygiene, Cloudflare `cfemail` and JSON-LD contact decoding, parallel DNS MX/SPF/DMARC lookup, $0 billing on blocked/empty/failed domains
+
+**Tech Stack**: n8n built-in nodes + [Apify Actor API](https://apify.com/tnlam/b2b-domain-tech-contact-enricher). Requires an Apify account (APIFY_TOKEN, free monthly credit + pay-per-event). MIT-licensed workflow and starter kit at [N-Tien-L/b2b-domain-enricher-mcp-starter](https://github.com/N-Tien-L/b2b-domain-enricher-mcp-starter).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
