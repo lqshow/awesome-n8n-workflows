@@ -1,0 +1,359 @@
+{
+  "name": "CipherHouse: Multichain Token Honeypot & Slippage Pre-Trade Gate (Apify -> Telegram / Slack)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## CipherHouse Pre-Trade Token Security Gate\n\nAudits EVM (Base, Ethereum, Arbitrum, BSC, Polygon, Optimism, Avalanche) and Solana SPL / Token-2022 tokens before execution using the **CipherHouse Multichain Token Security Auditor** (`dDhcaFTzwmXzZidCI`).\n\n### Quick Setup (3 Steps)\n1. Install the official **`@apify/n8n-nodes-apify`** community node (Settings -> Community Nodes).\n2. Add your **Apify API Token** in n8n Credentials (never hardcode tokens in nodes). Get a free $5/mo Apify account at https://apify.com/cipherhouse/multichain-token-security-audit.\n3. Connect your **Telegram Bot** and/or **Slack** credentials, replace `YOUR_TELEGRAM_CHAT_ID` / `YOUR_SLACK_CHANNEL_ID`, and click **Execute Workflow**.",
+        "height": 300,
+        "width": 420,
+        "color": 4
+      },
+      "id": "sticky-setup-guide",
+      "name": "Sticky Note - Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-280, -340]
+    },
+    {
+      "parameters": {
+        "content": "## Spending Cap & Pay-Per-Event Guard\n\n- **Actor ID:** `dDhcaFTzwmXzZidCI` (`cipherhouse/multichain-token-security-audit`)\n- **Pricing:** `$0.005` actor start + `$0.01` per audited token (zero external API keys required).\n- **Hard Cap:** `maxTotalChargeUsd` is pinned to **`0.05`** (max 4 tokens/run; 2 default tokens cost **$0.025**).\n- Adjust `maxTotalChargeUsd` in the Apify node options if you audit larger batches.",
+        "height": 240,
+        "width": 380,
+        "color": 6
+      },
+      "id": "sticky-cost-cap",
+      "name": "Sticky Note - Cost Cap",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, -340]
+    },
+    {
+      "parameters": {
+        "content": "## Pre-Trade Gate & Error Handling\n\n- **BLOCK / CAUTION Branch:** Fires when `preTradeAction !== \"ALLOW\"`, `isHoneypotOrFrozen === true`, or `riskScore >= 50`. Sends immediate **Telegram** & **Slack** block alerts with risk flags and safe max-trade USD.\n- **PASS Branch:** Returns structured `ALLOW` JSON payload for downstream webhook or swap router.\n- **Error Output:** If Apify rate-limits or times out, the error branch notifies Telegram so trades fail-closed.",
+        "height": 240,
+        "width": 400,
+        "color": 3
+      },
+      "id": "sticky-gate-logic",
+      "name": "Sticky Note - Gate & Errors",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [600, -340]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cipherhouse-pretrade-gate",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "node-webhook-trigger",
+      "name": "Webhook Pre-Trade Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-240, 60],
+      "webhookId": "cipherhouse-pretrade-gate"
+    },
+    {
+      "parameters": {},
+      "id": "node-manual-trigger",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-240, 240]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalize incoming webhook or manual test payload into Apify Actor input\nconst body = $input.first()?.json?.body || $input.first()?.json || {};\nconst defaultTokens = [\n  { chain: 'base', address: '0x940181a94A35A4569E4529A3CDfB74e38FD98631' },\n  { chain: 'solana', address: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN' }\n];\nconst tokens = Array.isArray(body.tokens) && body.tokens.length > 0 ? body.tokens : defaultTokens;\nconst tradeSizeUsd = Number(body.tradeSizeUsd) > 0 ? Number(body.tradeSizeUsd) : 5000;\n\nreturn [{\n  json: {\n    actorInput: {\n      tokens,\n      defaultChain: body.defaultChain || 'base',\n      tradeSizeUsd,\n      concurrency: 3,\n      includeRawTelemetry: false\n    }\n  }\n}];"
+      },
+      "id": "node-prepare-input",
+      "name": "Prepare Audit Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [0, 140]
+    },
+    {
+      "parameters": {
+        "resource": "Actors",
+        "operation": "Run actor",
+        "actorId": {
+          "__rl": true,
+          "value": "dDhcaFTzwmXzZidCI",
+          "mode": "id"
+        },
+        "customBody": "={{ JSON.stringify($json.actorInput) }}",
+        "waitForFinish": true,
+        "memory": 256,
+        "timeout": 120,
+        "additionalFields": {
+          "maxTotalChargeUsd": 0.05
+        }
+      },
+      "id": "node-apify-run-audit",
+      "name": "Apify: Run Token Security Audit",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [240, 140],
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "apifyApi": {
+          "id": "REPLACE_WITH_APIFY_CREDENTIAL_ID",
+          "name": "Apify API Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "Datasets",
+        "operation": "Get items",
+        "datasetId": "={{ $json.defaultDatasetId }}",
+        "limit": 50
+      },
+      "id": "node-apify-get-dataset",
+      "name": "Apify: Fetch Audit Results",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [480, 100],
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "apifyApi": {
+          "id": "REPLACE_WITH_APIFY_CREDENTIAL_ID",
+          "name": "Apify API Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-not-allow",
+              "leftValue": "={{ $json.preTradeAction }}",
+              "rightValue": "ALLOW",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "cond-honeypot",
+              "leftValue": "={{ Boolean($json.isHoneypotOrFrozen) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "cond-high-risk",
+              "leftValue": "={{ Number($json.riskScore || 0) }}",
+              "rightValue": 50,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "node-if-block",
+      "name": "IF Pre-Trade Risk Detected",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [720, 100]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ `🚨 *PRE-TRADE GATE BLOCKED*\\n\\n*Token:* ${$json.symbol || 'UNKNOWN'} (${String($json.chain || '').toUpperCase()})\\n*Contract:* \\`${$json.address}\\`\\n*Verdict:* *${$json.preTradeAction}* (Risk ${$json.riskScore}/100 · ${$json.riskLevel})\\n*Honeypot/Freeze:* ${$json.isHoneypotOrFrozen ? 'YES' : 'No'}\\n*Taxes (Buy/Sell):* ${$json.buyTaxPct ?? 0}% / ${$json.sellTaxPct ?? 0}%\\n*Total LP:* $${Number($json.totalLiquidityUsd || 0).toLocaleString('en-US')} · *Est. Slippage:* ${$json.estSlippagePct ?? 'N/A'}%\\n*Safe Max (1%):* $${Number($json.safeMaxTrade1PctUsd || 0).toLocaleString('en-US')}\\n*Flags (${$json.flagCount || 0}):* ${(Array.isArray($json.flags) ? $json.flags.map(f => typeof f === 'string' ? f : (f.code || f.message || JSON.stringify(f))).slice(0, 4).join(', ') : 'None')}` }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-telegram-block",
+      "name": "Telegram: Block Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [980, -20],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "={{ `:rotating_light: *PRE-TRADE GATE BLOCKED* — *${$json.symbol || 'UNKNOWN'}* (${String($json.chain || '').toUpperCase()})\\n• Verdict: *${$json.preTradeAction}* | Risk Score: *${$json.riskScore}/100* (${$json.riskLevel})\\n• Contract: \\`${$json.address}\\`\\n• Honeypot/Freeze: ${$json.isHoneypotOrFrozen ? 'YES' : 'No'} | Taxes: ${$json.buyTaxPct ?? 0}% / ${$json.sellTaxPct ?? 0}%\\n• Total LP: $${Number($json.totalLiquidityUsd || 0).toLocaleString('en-US')} | Safe Max (1%): $${Number($json.safeMaxTrade1PctUsd || 0).toLocaleString('en-US')}` }}",
+        "otherOptions": {}
+      },
+      "id": "node-slack-block",
+      "name": "Slack: Pre-Trade Block Notice",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [980, 140],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_SLACK_CREDENTIAL_ID",
+          "name": "Slack Bot Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Token passed CipherHouse Pre-Trade Gate — return clean ALLOW decision\nreturn $input.all().map(item => ({\n  json: {\n    gateStatus: 'PASS',\n    chain: item.json.chain,\n    symbol: item.json.symbol,\n    address: item.json.address,\n    riskScore: item.json.riskScore,\n    preTradeAction: item.json.preTradeAction,\n    totalLiquidityUsd: item.json.totalLiquidityUsd,\n    safeMaxTrade1PctUsd: item.json.safeMaxTrade1PctUsd,\n    auditedAt: item.json.auditedAt\n  }\n}));"
+      },
+      "id": "node-pass-output",
+      "name": "Format PASS Execution Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [980, 300]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ `⚠️ *PRE-TRADE GATE FAIL-CLOSED ERROR*\\nApify security audit did not complete cleanly. Do NOT execute swap automatically.\\n\\n*Detail:* ${$json.message || $json.error || 'Unknown Apify run error'}` }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-telegram-error",
+      "name": "Telegram: Fail-Closed Error Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [720, 340],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Pre-Trade Request": {
+      "main": [
+        [
+          {
+            "node": "Prepare Audit Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare Audit Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Audit Input": {
+      "main": [
+        [
+          {
+            "node": "Apify: Run Token Security Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify: Run Token Security Audit": {
+      "main": [
+        [
+          {
+            "node": "Apify: Fetch Audit Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram: Fail-Closed Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify: Fetch Audit Results": {
+      "main": [
+        [
+          {
+            "node": "IF Pre-Trade Risk Detected",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram: Fail-Closed Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Pre-Trade Risk Detected": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Block Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack: Pre-Trade Block Notice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format PASS Execution Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "cipherhouse-template-token-honeypot-pretrade-gate"
+  },
+  "tags": [
+    { "name": "Apify" },
+    { "name": "Crypto" },
+    { "name": "DeFi" },
+    { "name": "Security" },
+    { "name": "Base" },
+    { "name": "Solana" }
+  ]
+}
