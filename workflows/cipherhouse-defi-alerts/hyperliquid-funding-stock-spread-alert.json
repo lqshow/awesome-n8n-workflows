@@ -1,0 +1,324 @@
+{
+  "name": "CipherHouse: Hyperliquid Funding Carry & Base Stock Spread Alert (Apify -> Telegram / Discord)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## CipherHouse Hyperliquid Funding & Base Stock Spread Radar\n\nMonitors **235+ Hyperliquid perpetual funding carry markets** and **Base Coinbase B20 tokenized stocks** (DEX vs Chainlink NAV depegs, ERC-8056 multiplier traps, and PoolGuard slippage caps) on a 15-minute schedule using Apify Actor `av7CNm5P4MbvoI5zi`.\n\n### Quick Setup (3 Steps)\n1. Install the official **`@apify/n8n-nodes-apify`** community node.\n2. Add your **Apify API Token** in n8n Credentials (zero external exchange API keys required). Actor page: https://apify.com/cipherhouse/hyperliquid-funding-and-stock-spread\n3. Set your **Telegram Bot** (`YOUR_TELEGRAM_CHAT_ID`) and/or **Discord Webhook URL** (`YOUR_DISCORD_WEBHOOK_URL`), then activate the workflow.",
+        "height": 300,
+        "width": 440,
+        "color": 4
+      },
+      "id": "sticky-hl-setup",
+      "name": "Sticky Note - Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-280, -340]
+    },
+    {
+      "parameters": {
+        "content": "## Spending Cap & Pay-Per-Event Guard\n\n- **Actor ID:** `av7CNm5P4MbvoI5zi` (`cipherhouse/hyperliquid-funding-and-stock-spread`)\n- **Pricing:** `$0.005` actor start + `$0.002` per Hyperliquid perp row + `$0.01` per Base B20 stock row.\n- **Hard Cap:** `maxTotalChargeUsd` is set to **`0.10`** so a single scheduled run can never exceed $0.10.\n- Default filters (`minAbsFundingAprPct: 25`, `onlyAlerts: true`) keep alerts high-signal and costs ultra-low (~$0.015-$0.04/run).",
+        "height": 250,
+        "width": 390,
+        "color": 6
+      },
+      "id": "sticky-hl-cost",
+      "name": "Sticky Note - Cost Cap",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [200, -340]
+    },
+    {
+      "parameters": {
+        "content": "## Signal Filtering & Error Handling\n\n- **Zero-Noise Filter:** Only posts to Telegram & Discord when at least 1 high-APR Hyperliquid funding opportunity (`|APR| >= 25%`) or 1 Base B20 stock depeg/arb alert is active.\n- **Non-Custodial:** Read-only market alerts; verify live spreads on https://cipherhouse-stocks.pages.dev/ before trading.\n- **Error Output:** Apify API failures route to a dedicated Telegram error alert.",
+        "height": 250,
+        "width": 390,
+        "color": 3
+      },
+      "id": "sticky-hl-errors",
+      "name": "Sticky Note - Signals & Errors",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [630, -340]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "node-schedule-trigger",
+      "name": "Every 15 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-240, 60]
+    },
+    {
+      "parameters": {},
+      "id": "node-manual-trigger",
+      "name": "Manual Run Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-240, 240]
+    },
+    {
+      "parameters": {
+        "resource": "Actors",
+        "operation": "Run actor",
+        "actorId": {
+          "__rl": true,
+          "value": "av7CNm5P4MbvoI5zi",
+          "mode": "id"
+        },
+        "customBody": "={\n  \"mode\": \"both\",\n  \"hyperliquidLimit\": 15,\n  \"minAbsFundingAprPct\": 25,\n  \"minVolume24hUsd\": 500000,\n  \"stockLimit\": 15,\n  \"tradeSizeUsd\": 10000,\n  \"maxSlippageBps\": 50,\n  \"onlyAlerts\": true\n}",
+        "waitForFinish": true,
+        "memory": 256,
+        "timeout": 120,
+        "additionalFields": {
+          "maxTotalChargeUsd": 0.1
+        }
+      },
+      "id": "node-apify-run-spread",
+      "name": "Apify: Run Funding & Stock Spread",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [40, 140],
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "apifyApi": {
+          "id": "REPLACE_WITH_APIFY_CREDENTIAL_ID",
+          "name": "Apify API Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "Datasets",
+        "operation": "Get items",
+        "datasetId": "={{ $json.defaultDatasetId }}",
+        "limit": 50
+      },
+      "id": "node-apify-fetch-spread",
+      "name": "Apify: Fetch Signal Dataset",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [300, 100],
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "apifyApi": {
+          "id": "REPLACE_WITH_APIFY_CREDENTIAL_ID",
+          "name": "Apify API Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Aggregate Hyperliquid funding carry & Base B20 stock spread rows into one concise digest\nconst rows = $input.all().map(i => i.json).filter(Boolean);\nconst hlRows = rows\n  .filter(r => r.recordType === 'hyperliquid_perp' || (r.venue && String(r.venue).toLowerCase().includes('hyperliquid')))\n  .sort((a, b) => Math.abs(Number(b.fundingAnnualizedPct || 0)) - Math.abs(Number(a.fundingAnnualizedPct || 0)))\n  .slice(0, 5);\n\nconst stockRows = rows\n  .filter(r => r.recordType === 'base_tokenized_stock' || r.spreadBps !== undefined)\n  .sort((a, b) => Math.abs(Number(b.spreadBps || 0)) - Math.abs(Number(a.spreadBps || 0)))\n  .slice(0, 5);\n\nconst totalSignals = hlRows.length + stockRows.length;\nconst lines = ['📊 *CipherHouse Live Funding & Base Stock Spread Alert*'];\n\nif (hlRows.length > 0) {\n  lines.push('', '*Hyperliquid Top Funding Carry (|APR| >= 25%):*');\n  for (const h of hlRows) {\n    const apr = Number(h.fundingAnnualizedPct || 0).toFixed(1);\n    const volM = (Number(h.volume24hUsd || 0) / 1e6).toFixed(2);\n    lines.push(`• *${h.symbol}*: ${apr}% APR (${h.carryBias || h.verdict || 'CARRY'}) · Mark $${h.priceUsd} · 24h Vol $${volM}M`);\n  }\n}\n\nif (stockRows.length > 0) {\n  lines.push('', '*Base B20 Tokenized Stock Spread & PoolGuard Alerts:*');\n  for (const s of stockRows) {\n    const bps = s.spreadBps != null ? `${Number(s.spreadBps) > 0 ? '+' : ''}${s.spreadBps} bps` : 'N/A';\n    lines.push(`• *${s.symbol}*: ${bps} vs NAV ($${s.priceUsd} vs $${s.navPriceUsd}) · Slip ${s.estSlippageBps ?? '--'} bps · *${s.verdict || 'ALERT'}*`);\n  }\n}\n\nlines.push('', 'Live Base PoolGuard Radar: https://cipherhouse-stocks.pages.dev/');\n\nreturn [{\n  json: {\n    hasSignals: totalSignals > 0,\n    signalCount: totalSignals,\n    hlCount: hlRows.length,\n    stockCount: stockRows.length,\n    digestMarkdown: lines.join('\\n'),\n    discordContent: lines.join('\\n').replace(/\\*/g, '**'),\n    generatedAt: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "node-build-digest",
+      "name": "Build Signal Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [540, 100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-signals",
+              "leftValue": "={{ $json.hasSignals }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if-signals",
+      "name": "IF Actionable Signals Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [760, 100]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.digestMarkdown }}",
+        "additionalFields": {
+          "parse_mode": "Markdown",
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "node-telegram-signal",
+      "name": "Telegram: Send Signal Digest",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1020, 0],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "YOUR_DISCORD_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ username: 'CipherHouse Radar', content: $json.discordContent }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "node-discord-signal",
+      "name": "Discord: Post Signal Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1020, 180]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ `⚠️ *CipherHouse Funding & Spread Monitor Error*\\nApify Actor \\`av7CNm5P4MbvoI5zi\\` run failed.\\n\\n*Detail:* ${$json.message || $json.error || 'Unknown error'}` }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-telegram-error",
+      "name": "Telegram: Monitor Error Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [540, 320],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Apify: Run Funding & Stock Spread",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Run Trigger": {
+      "main": [
+        [
+          {
+            "node": "Apify: Run Funding & Stock Spread",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify: Run Funding & Stock Spread": {
+      "main": [
+        [
+          {
+            "node": "Apify: Fetch Signal Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram: Monitor Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify: Fetch Signal Dataset": {
+      "main": [
+        [
+          {
+            "node": "Build Signal Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram: Monitor Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Signal Digest": {
+      "main": [
+        [
+          {
+            "node": "IF Actionable Signals Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Actionable Signals Found": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Send Signal Digest",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Discord: Post Signal Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "cipherhouse-template-hyperliquid-funding-stock-spread-alert"
+  },
+  "tags": [
+    { "name": "Apify" },
+    { "name": "Crypto" },
+    { "name": "Hyperliquid" },
+    { "name": "Base" },
+    { "name": "Trading Alerts" },
+    { "name": "Telegram" },
+    { "name": "Discord" }
+  ]
+}
