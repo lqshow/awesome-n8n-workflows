@@ -62,6 +62,15 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+
+### 🛡️ [CipherHouse DeFi Pre-Trade Security & Funding/Stock Spread Alerts](./workflows/cipherhouse-defi-alerts/)
+
+Two fail-closed n8n workflows for pre-trade EVM/Solana honeypot & slippage gating and 15-minute Hyperliquid funding carry + Base B20 tokenized stock depeg alerts with explicit Apify spend caps.
+
+**Key Features**: Zero exchange API keys, fail-closed error branches, explicit `$0.05`/`$0.10` `maxTotalChargeUsd` spend caps, Telegram/Slack/Discord routing, zero hardcoded secrets.
+
+**Tech Stack**: n8n + `@apify/n8n-nodes-apify` + Telegram + Slack + Discord.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
