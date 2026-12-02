@@ -1,0 +1,159 @@
+{
+  "name": "YouTube video to transcript + metadata (Fetchproof)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c87fbd79-0fda-4009-b4ca-2315f1166e57",
+      "name": "Run it",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "13cb6639-50c5-477b-bc87-04a48ec7f370",
+              "name": "url",
+              "value": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c23c2f26-163d-4465-a007-864e857aa2ca",
+      "name": "Video URL",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.fetchproof.com/v1/youtube/video",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "url",
+              "value": "={{ $json.url }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "41aedb96-fbe1-4890-b10d-38bbfe61d8a0",
+      "name": "Get video details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://api.fetchproof.com/v1/youtube/video/transcript",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "url",
+              "value": "={{ $('Video URL').item.json.url }}"
+            },
+            {
+              "name": "language",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3bccd473-2340-43ce-9643-adcf660bfccf",
+      "name": "Get transcript",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Combine the metadata call and the transcript call into one clean record.\nconst meta = $('Get video details').first().json;\nconst tr = $input.first().json;\nif (meta.success === false || tr.success === false) {\n  return [{ json: { ok: false, url: $('Video URL').first().json.url, error: meta.error || tr.error || 'request failed' } }];\n}\nreturn [{\n  json: {\n    ok: true,\n    video_id: meta.id,\n    url: meta.url,\n    title: meta.title,\n    channel: meta.channel?.title ?? meta.channel?.handle ?? null,\n    published: meta.publishDate,\n    duration: meta.durationFormatted,\n    views: meta.viewCountInt,\n    likes: meta.likeCountInt,\n    comments: meta.commentCountInt,\n    chapters: meta.chapters ?? [],\n    transcript_language: tr.language ?? null,\n    transcript_type: tr.type ?? null,\n    transcript_text: tr.transcript_only_text ?? '',\n    transcript_segments: tr.transcript ?? [],\n    credits_used: (meta.credits_charged ?? 0) + (tr.credits_charged ?? 0),\n    credits_remaining: tr.credits_remaining ?? meta.credits_remaining,\n  },\n}];"
+      },
+      "id": "c515bf47-cc19-444c-aad1-bf781814414e",
+      "name": "Build record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run it": {
+      "main": [
+        [
+          {
+            "node": "Video URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video URL": {
+      "main": [
+        [
+          {
+            "node": "Get video details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get video details": {
+      "main": [
+        [
+          {
+            "node": "Get transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get transcript": {
+      "main": [
+        [
+          {
+            "node": "Build record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
