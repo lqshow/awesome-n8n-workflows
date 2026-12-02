@@ -1,0 +1,150 @@
+{
+  "name": "TikTok viral video researcher: views per follower (Fetchproof)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f6c09a5c-d867-5ac3-8932-40b8dbb33c71",
+      "name": "Run it",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8e1c50ee-b6c1-5954-a9b9-aad9cc9cf090",
+              "name": "keyword",
+              "value": "home espresso",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7a427d8a-7c22-578d-8a3f-10b55f5f719b",
+      "name": "Keyword",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.fetchproof.com/v1/tiktok/search/keyword",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.keyword }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7b24893a-9b68-5ceb-b1b3-979b77f212fa",
+      "name": "Search TikTok",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// One row per video, with views divided by the creator's follower count.\nconst res = $input.first().json;\nif (res.success === false) {\n  return [{ json: { ok: false, error: res.error || res.message || 'request failed' } }];\n}\nconst rows = [];\nfor (const item of res.search_item_list ?? []) {\n  const v = item.aweme_info;\n  if (!v) continue;\n  const followers = v.author?.follower_count ?? 0;\n  const plays = v.statistics?.play_count ?? 0;\n  rows.push({\n    json: {\n      ok: true,\n      handle: v.author?.unique_id ?? '',\n      followers,\n      plays,\n      // Views per follower. Above 1 means the video reached more people than the creator has followers.\n      outlier_ratio: followers > 0 ? Math.round((plays / followers) * 100) / 100 : null,\n      likes: v.statistics?.digg_count ?? 0,\n      comments: v.statistics?.comment_count ?? 0,\n      shares: v.statistics?.share_count ?? 0,\n      posted: v.create_time_utc ?? null,\n      caption: (v.desc ?? '').replace(/\\s+/g, ' ').trim().slice(0, 140),\n      url: v.url ?? v.share_url ?? '',\n    },\n  });\n}\nreturn rows.length ? rows : [{ json: { ok: false, error: 'no videos returned for this keyword' } }];\n"
+      },
+      "id": "c288e144-ac5f-5c25-9c19-112e0db0b80d",
+      "name": "Rank by views per follower",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "outlier_ratio",
+              "order": "descending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ef114aca-7e92-5b4b-a777-acea4d192533",
+      "name": "Biggest outliers first",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        880,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run it": {
+      "main": [
+        [
+          {
+            "node": "Keyword",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keyword": {
+      "main": [
+        [
+          {
+            "node": "Search TikTok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search TikTok": {
+      "main": [
+        [
+          {
+            "node": "Rank by views per follower",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank by views per follower": {
+      "main": [
+        [
+          {
+            "node": "Biggest outliers first",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

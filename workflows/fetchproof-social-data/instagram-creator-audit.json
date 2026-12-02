@@ -1,0 +1,155 @@
+{
+  "name": "Instagram creator audit: followers, format mix, posting cadence (Fetchproof)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1f5820f8-becb-5d91-8de0-0a937b4ec1a8",
+      "name": "Run it",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e0188fc2-a5c9-5897-b232-6ae89508f6ed",
+              "name": "handle",
+              "value": "natgeo",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4fbd86f3-0087-5f40-89bc-b99c33af7981",
+      "name": "Handle",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.fetchproof.com/v1/instagram/profile",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "handle",
+              "value": "={{ $json.handle }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6436c847-910d-5634-93b3-b7538b6c46a0",
+      "name": "Get profile",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://api.fetchproof.com/v2/instagram/user/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "handle",
+              "value": "={{ $('Handle').item.json.handle }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "20075f72-9387-5450-9152-1f0972cd3fff",
+      "name": "Get latest posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Combine the profile and the latest posts into one audit record.\nconst profileRes = $('Get profile').first().json;\nconst postsRes = $input.first().json;\nconst handle = $('Handle').first().json.handle;\nif (profileRes.success === false || postsRes.success === false) {\n  return [{ json: { ok: false, handle, error: (profileRes.error || postsRes.error || profileRes.message || postsRes.message || 'request failed') } }];\n}\nconst u = profileRes.data?.user ?? {};\nconst items = postsRes.items ?? [];\nconst followers = u.edge_followed_by?.count ?? null;\nconst following = u.edge_follow?.count ?? null;\n\nconst kind = (p) => (p.product_type === 'clips' ? 'reel' : p.product_type === 'carousel_container' ? 'carousel' : 'photo');\nconst mix = { reel: 0, carousel: 0, photo: 0 };\nfor (const p of items) mix[kind(p)] += 1;\n\nconst times = items.map((p) => p.taken_at).filter(Boolean).sort((a, b) => b - a);\nlet avgGapDays = null;\nlet postsPerWeek = null;\nif (times.length > 1) {\n  const spanDays = (times[0] - times[times.length - 1]) / 86400;\n  avgGapDays = Math.round((spanDays / (times.length - 1)) * 10) / 10;\n  postsPerWeek = spanDays > 0 ? Math.round(((times.length - 1) / spanDays) * 7 * 10) / 10 : null;\n}\nconst captions = items.map((p) => p.caption?.text ?? '');\nconst avgCaptionChars = captions.length ? Math.round(captions.reduce((n, c) => n + c.length, 0) / captions.length) : null;\nconst tags = {};\nfor (const c of captions) for (const t of c.match(/#[\\p{L}\\p{N}_]+/gu) ?? []) tags[t.toLowerCase()] = (tags[t.toLowerCase()] ?? 0) + 1;\nconst topHashtags = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t, n]) => `${t} (${n})`).join(', ');\n\nreturn [{\n  json: {\n    ok: true,\n    handle: u.username ?? handle,\n    name: u.full_name ?? '',\n    verified: !!u.is_verified,\n    private: !!u.is_private,\n    followers,\n    following,\n    bio: u.biography ?? '',\n    link_in_bio: u.external_url ?? '',\n    posts_checked: items.length,\n    reels: mix.reel,\n    carousels: mix.carousel,\n    photos: mix.photo,\n    last_post: times.length ? new Date(times[0] * 1000).toISOString().slice(0, 10) : null,\n    avg_days_between_posts: avgGapDays,\n    posts_per_week: postsPerWeek,\n    avg_caption_chars: avgCaptionChars,\n    top_hashtags: topHashtags,\n    latest_post_url: items[0]?.url ?? '',\n    credits_used: (profileRes.credits_charged ?? 0) + (postsRes.credits_charged ?? 0),\n  },\n}];\n"
+      },
+      "id": "916f688b-8da2-53e5-98fb-3b7e1a8229fa",
+      "name": "Build audit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run it": {
+      "main": [
+        [
+          {
+            "node": "Handle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle": {
+      "main": [
+        [
+          {
+            "node": "Get profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get profile": {
+      "main": [
+        [
+          {
+            "node": "Get latest posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get latest posts": {
+      "main": [
+        [
+          {
+            "node": "Build audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

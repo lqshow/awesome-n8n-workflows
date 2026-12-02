@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Fetchproof social data workflows](./workflows/fetchproof-social-data/)
+
+Four workflows for public social data over plain HTTP Request nodes: a YouTube transcript plus metadata record, a weekly Meta Ad Library competitor monitor sorted by days running, a TikTok keyword search ranked by views per follower, and an Instagram creator audit. Includes [sample outputs and setup steps](./workflows/fetchproof-social-data/README.md).
+
+**Key Features**: Built-in n8n nodes only, no credentials in the JSON (Header Auth credential created on import), errors continue as `ok: false` items
+
+**Tech Stack**: n8n built-in nodes + [Fetchproof API](https://fetchproof.com). A Fetchproof API key is required; 100 free credits at signup, then prepaid. MIT.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
