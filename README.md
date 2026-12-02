@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Daily SEC Form D KYB & US Commercial Permits to Slack](./workflows/daily-sec-formd-and-us-permits/)
+
+Automated weekday 8:00 AM n8n workflow fetching new SEC EDGAR Form D private placement filings and US commercial building permits into Slack via pure-HTTP endpoints. Includes [verification commands](./workflows/daily-sec-formd-and-us-permits/DEMO.md).
+
+**Key Features**: Weekday 8:00 AM cron, `$env.APIFY_TOKEN` & `$env.SLACK_WEBHOOK_URL` secret hygiene, zero browser/proxy overhead
+
+**Tech Stack**: n8n built-in HTTP/Schedule/Slack nodes + [Apify Pure-HTTP Actors](https://apify.com/intellifin-data) ([MIT upstream](https://github.com/luxiaolei/b2b-permits-formd-mcp-workflows))
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
