@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Claude automations for small service businesses](./workflows/claude-service-business-automations/)
+
+Two workflows for local service businesses: AI follow-up of new website requests (classify, safe first reply, owner alert) and Claude-drafted replies to Google Business reviews with e-mail approval. The AI never quotes prices or books appointments; uncertain cases go to a human. Includes [flow diagrams and example inputs](./workflows/claude-service-business-automations/DEMO.md).
+
+**Key Features**: Built-in n8n nodes only, Claude via HTTP Request (n8n credentials), human-in-the-loop approval, spam/urgency classification, optional Google Sheets logging
+
+**Tech Stack**: n8n built-in nodes + Anthropic Claude API + Google Business Profile + Google Sheets + SMTP. MIT-licensed upstream at [m33ch1dotjson/ai-automation-templates](https://github.com/m33ch1dotjson/ai-automation-templates), built by [Pixelize](https://pixelize.nl/ai-automatisering).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
