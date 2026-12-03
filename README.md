@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### 🔍 [AI Competitor Pricing Monitor](./workflows/ai-competitor-pricing-monitor/)
+
+Automated competitor pricing and landing-page monitor built exclusively with standard n8n built-in nodes. Fetches a public URL on a schedule, strips noisy HTML/scripts before prompting, extracts plan and pricing highlights via any OpenAI-compatible LLM, and pushes structured alerts to Webhook or Email.
+
+**Key Features**: Zero community nodes required, HTML noise stripping before LLM call, works with OpenAI/OpenRouter/DeepSeek/Ollama, clean `$env` secret hygiene
+
+**Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM API + Webhook / SMTP. MIT-licensed upstream repository at [xuj43761-coder/n8n-ai-competitor-pricing-monitor](https://github.com/xuj43761-coder/n8n-ai-competitor-pricing-monitor).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
