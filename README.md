@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### 🔔 [Tivrin Daily Verified Job Alerts](./workflows/tivrin-daily-job-alerts/)
+
+Automatically poll Tivrin's public MCP endpoint on a weekday schedule for fresh direct career-site job openings with stated pay and deliver formatted digests to Slack or Discord.
+
+**Key Features**: Zero-sign-in public MCP endpoint, customizable role/location/freshness filters, Slack & Discord webhook support.
+
+**Tech Stack**: n8n + Tivrin Public MCP (`https://tivrin.com/mcp/public`) + Slack / Discord
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
