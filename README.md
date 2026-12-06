@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Zero-Proxy Data & Alerting n8n Starter Pack](./workflows/zero-proxy-data-pipelines/)
+
+Four self-hosted n8n workflows covering Shopify competitor price/discount alerts, unified iOS & Android 1-2 star churn triage, direct Greenhouse/Ashby/Lever tech job tracking, and Show HN/GitHub/Product Hunt launch radar. Includes [live curl verification tests and captured JSON outputs](./workflows/zero-proxy-data-pipelines/DEMO.md).
+
+**Key Features**: Built-in n8n nodes only (`Code` v2 `$input.all()`), `$env.*` secret hygiene, deterministic triage & IF gating, zero community-node dependencies
+
+**Tech Stack**: n8n built-in nodes + Spley Labs Pay-Per-Event Apify Data APIs + Slack/Webhook alerts. MIT-licensed upstream repository at [spleyapp/n8n-ai-data-workflows](https://github.com/spleyapp/n8n-ai-data-workflows).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
