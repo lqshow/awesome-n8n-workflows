@@ -1,0 +1,264 @@
+{
+  "name": "Weekly competitor ad watch to Slack with Sprites MCP and Claude",
+  "nodes": [
+    {
+      "id": "73b85abc-26f1-53b2-8b84-b07c86dbf77c",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -200
+      ],
+      "parameters": {
+        "content": "## Weekly competitor ad watch to Slack with Sprites\n\nEvery Thursday an AI agent asks Sprites what your competitors are advertising (Meta, Google, LinkedIn and TikTok ad libraries) and posts the themes and three test ideas to Slack.\n\nRead-only: the agent can use Sprites' `research` tool only.\n\n### Setup\n1. Set the credentials (see the red note).\n2. In **Settings**, list your competitors (names or domains) and the Slack channel id.\n3. Run **Run it now** once, then activate.",
+        "width": 520,
+        "height": 480
+      }
+    },
+    {
+      "id": "8dda6795-7fec-5e44-9022-c6d632847c54",
+      "name": "Credentials setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        320
+      ],
+      "parameters": {
+        "content": "## Credentials setup\n\n**1. Sprites MCP (MCP OAuth2 API).** Open the **Sprites MCP** node, create a new *MCP OAuth2 API* credential with server URL `https://mcp.sprites.ai/mcp`, click **Connect** and sign in to Sprites. You need a [Sprites](https://www.sprites.ai) account with your ad accounts connected in its integrations menu.\n\n**2. Anthropic.** Add your Anthropic API key to **Claude chat model**. Any other chat model node works too.\n\n**3. Slack.** Connect a Slack credential in **Post to Slack** and invite the app to the channel.",
+        "width": 520,
+        "height": 420,
+        "color": 3
+      }
+    },
+    {
+      "id": "17de0ede-cc46-525a-be1a-f6e6b3a5d902",
+      "name": "Every Thursday at 9:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -120,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                4
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a2e20ccd-3fe6-5e1d-9878-c45f9010688e",
+      "name": "Run it now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -120,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "3592a9ed-9458-54f2-9c0a-1f5496d9df0f",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        120,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3d615f4f-d5d6-586c-960a-3f5024e5af4f",
+              "name": "competitors",
+              "type": "string",
+              "value": "competitor-one.com, competitor-two.com"
+            },
+            {
+              "id": "5b8e993f-00e3-500c-9b7a-c52a02eb29cd",
+              "name": "slack_channel_id",
+              "type": "string",
+              "value": "YOUR_SLACK_CHANNEL_ID"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "3500ce2e-494d-5874-99b1-2498397a4b81",
+      "name": "Research competitor ads",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        380,
+        100
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Today is {{ $now.toFormat('yyyy-MM-dd') }}. Using Sprites, research the ads these competitors are running now: {{ $('Settings').first().json.competitors }}. For each one: which platforms they advertise on, the offers and hooks they lead with, any new creative themes, and what that suggests we test. Use only what Sprites returned.\n\nWrite a Slack message under 2,000 characters: one line per competitor with *bold* names and - bullets, then three test ideas for us. No tables, no headings.",
+        "options": {
+          "systemMessage": "You are a competitive intelligence analyst for a performance marketing team. Sprites tools start a task and may return before it finishes. When a result says the task is still running and gives a run id, call task_status with that run id until it returns the finished result. Report only numbers and findings that Sprites returned; never estimate or invent figures. You cannot approve or apply changes: anything Sprites proposes waits as an approval card in Sprites for a person to approve.",
+          "maxIterations": 12
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "bdfbf46b-c17b-5d79-b1ab-62dda3a00d53",
+      "name": "Claude chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        320,
+        340
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5-5",
+          "cachedResultName": "Claude Sonnet 5.5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      }
+    },
+    {
+      "id": "d8cc1cc5-301a-5499-97de-641529ddbc2f",
+      "name": "Sprites MCP",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        520,
+        340
+      ],
+      "parameters": {
+        "endpointUrl": "https://mcp.sprites.ai/mcp",
+        "serverTransport": "httpStreamable",
+        "authentication": "mcpOAuth2Api",
+        "include": "selected",
+        "includeTools": [
+          "research",
+          "task_status"
+        ],
+        "options": {
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "id": "d2b239e5-38ae-526a-b79c-86f3348a5b31",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        780,
+        100
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.slack_channel_id }}"
+        },
+        "text": "={{ $json.output }}",
+        "otherOptions": {
+          "unfurl_links": false,
+          "includeLinkToWorkflow": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Thursday at 9:00": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run it now": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Research competitor ads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research competitor ads": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Research competitor ads",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sprites MCP": {
+      "ai_tool": [
+        [
+          {
+            "node": "Research competitor ads",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -1,0 +1,274 @@
+{
+  "name": "Daily wasted ad spend check by email with Sprites MCP and Claude",
+  "nodes": [
+    {
+      "id": "e679a580-550f-5db6-b553-d6510d0acb21",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -200
+      ],
+      "parameters": {
+        "content": "## Daily wasted ad spend check by email with Sprites\n\nEvery morning an AI agent asks Sprites to audit your ad accounts for wasted spend and emails you a short list, biggest money first.\n\nSprites queues each fix as an approval card in Sprites. **Nothing changes in your ad accounts until you approve a card** in Sprites (or in Claude or ChatGPT with the Sprites connector).\n\n### Setup\n1. Connect your ad accounts in Sprites.\n2. Set the credentials (see the red note).\n3. In **Settings**, set the email addresses, channels and lookback.\n4. Run **Run it now** once to test, then activate.",
+        "width": 520,
+        "height": 520
+      }
+    },
+    {
+      "id": "51ab2d30-7e39-5119-a8f6-3339a216b31e",
+      "name": "Credentials setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        360
+      ],
+      "parameters": {
+        "content": "## Credentials setup\n\n**1. Sprites MCP (MCP OAuth2 API).** Open the **Sprites MCP** node, create a new *MCP OAuth2 API* credential with server URL `https://mcp.sprites.ai/mcp`, click **Connect** and sign in to Sprites. You need a [Sprites](https://www.sprites.ai) account with your ad accounts connected in its integrations menu.\n\n**2. Anthropic.** Add your Anthropic API key to **Claude chat model**. Any other chat model node works too.\n\n**3. Email.** Add an SMTP credential to **Send the email** (or swap it for a Gmail node).",
+        "width": 520,
+        "height": 420,
+        "color": 3
+      }
+    },
+    {
+      "id": "a7c6387f-3c5e-5e35-804e-8ac997e2c73b",
+      "name": "Every day at 7:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -120,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d25a56fe-4d06-500e-a19e-42372645672a",
+      "name": "Run it now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -120,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "dc8729fc-9079-50b9-b7a4-3ce249920218",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        120,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3a2fb1a9-e212-5953-8fe8-f66db9767adb",
+              "name": "email_to",
+              "type": "string",
+              "value": "you@example.com"
+            },
+            {
+              "id": "a934220a-787c-534a-95e8-cd42d7b74591",
+              "name": "email_from",
+              "type": "string",
+              "value": "n8n@example.com"
+            },
+            {
+              "id": "982bdb9f-b6aa-5d77-a2cc-cf6112707eb0",
+              "name": "channels",
+              "type": "string",
+              "value": "Google Ads and Meta Ads"
+            },
+            {
+              "id": "c2e12a00-1b09-5712-b527-090e3883be23",
+              "name": "lookback_days",
+              "type": "string",
+              "value": "7"
+            },
+            {
+              "id": "fe0821ff-4369-5d25-b077-177665b761c0",
+              "name": "max_items",
+              "type": "string",
+              "value": "5"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "34ab32f8-03d2-5846-83cd-112d70231648",
+      "name": "Find wasted spend",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        380,
+        100
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Today is {{ $now.toFormat('yyyy-MM-dd') }}. Using Sprites, audit {{ $('Settings').first().json.channels }} for wasted spend in the last {{ $('Settings').first().json.lookback_days }} days: search terms and keywords that spend without converting, ads and ad sets with cost per result far above the account average, and budget on campaigns that are limited or not delivering. Let Sprites queue its recommended fixes as approval cards.\n\nReturn an HTML email body only (no <html> or <body> tags): a one-sentence summary, then a <ul> with up to {{ $('Settings').first().json.max_items }} items, biggest money first. Each item: what it is, the amount Sprites reported, and the fix Sprites proposed. End with one line saying the fixes are waiting for approval in Sprites and nothing has been changed yet.",
+        "options": {
+          "systemMessage": "You are a paid media auditor. Be specific and short. Sprites tools start a task and may return before it finishes. When a result says the task is still running and gives a run id, call task_status with that run id until it returns the finished result. Report only numbers and findings that Sprites returned; never estimate or invent figures. You cannot approve or apply changes: anything Sprites proposes waits as an approval card in Sprites for a person to approve.",
+          "maxIterations": 12
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "0e219728-3f8a-5486-b57f-3dce5a3caaca",
+      "name": "Claude chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        320,
+        340
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5-5",
+          "cachedResultName": "Claude Sonnet 5.5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      }
+    },
+    {
+      "id": "93e03db0-3356-5e09-a85c-c20a1ec89b51",
+      "name": "Sprites MCP",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        520,
+        340
+      ],
+      "parameters": {
+        "endpointUrl": "https://mcp.sprites.ai/mcp",
+        "serverTransport": "httpStreamable",
+        "authentication": "mcpOAuth2Api",
+        "include": "selected",
+        "includeTools": [
+          "optimize",
+          "task_status",
+          "account_status"
+        ],
+        "options": {
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "id": "ee2cb335-c0a5-5e8b-b727-ecfbf30f84a2",
+      "name": "Send the email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        780,
+        100
+      ],
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.email_from }}",
+        "toEmail": "={{ $('Settings').first().json.email_to }}",
+        "subject": "=Wasted ad spend check, {{ $now.toFormat('LLL d') }}",
+        "emailFormat": "html",
+        "html": "={{ $json.output }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Every day at 7:00": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run it now": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Find wasted spend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find wasted spend": {
+      "main": [
+        [
+          {
+            "node": "Send the email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Find wasted spend",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sprites MCP": {
+      "ai_tool": [
+        [
+          {
+            "node": "Find wasted spend",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
