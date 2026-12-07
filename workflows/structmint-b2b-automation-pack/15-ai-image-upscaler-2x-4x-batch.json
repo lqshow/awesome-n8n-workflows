@@ -1,0 +1,76 @@
+{
+  "name": "15 - AI Image Upscaler 2x / 4x Batch (Real-ESRGAN ONNX + ZIP)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-upscale-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "img-urls",
+              "name": "urlsText",
+              "value": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/pdf-structured-tables-watch.png",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "set-upscale-input",
+      "name": "Product Image URLs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/structmint~ai-image-upscaler-2x-4x-batch/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ urlsText: $json.urlsText, scale: 2, mode: 'neural_onnx', outputFormat: 'webp', createZipArchive: true, preserveAlpha: true }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "apify-upscale-batch",
+      "name": "Upscale Images 2x via Real-ESRGAN",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "Product Image URLs", "type": "main", "index": 0 }]]
+    },
+    "Product Image URLs": {
+      "main": [[{ "node": "Upscale Images 2x via Real-ESRGAN", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

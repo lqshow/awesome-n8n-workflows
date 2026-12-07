@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [StructMint B2B Automation Pack](./workflows/structmint-b2b-automation-pack/)
+
+Five built-in-node n8n workflows with `$env.APIFY_API_TOKEN` hygiene and hard `maxTotalChargeUsd` spend guards covering Google Sheets dataset upsert sync (429 backoff + JSON flattening), hybrid scanned PDF RapidOCR to Markdown/RAG, batch 2x/4x Real-ESRGAN image upscaling, weekly PageSpeed & Core Web Vitals regression alerts, and PDF table Watch diffs. Includes [`DEMO.md`](./workflows/structmint-b2b-automation-pack/DEMO.md).
+
+**Key Features**: Built-in n8n nodes only (`scheduleTrigger`, `manualTrigger`, `set`, `httpRequest`, `if`), `$env.APIFY_API_TOKEN` secret hygiene, explicit `maxTotalChargeUsd` spend caps
+
+**Tech Stack**: n8n built-in nodes + HTTPS REST (`run-sync-get-dataset-items`) backed by [StructMint MIT Automation Kit](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:

@@ -1,0 +1,97 @@
+{
+  "name": "13 - Google Sheets Upsert Sync from Apify Dataset (429 Retry + Flatten)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "sheets-sync-schedule",
+      "name": "Schedule Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sheet-url",
+              "name": "spreadsheetUrlOrId",
+              "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit",
+              "type": "string"
+            },
+            {
+              "id": "dataset-id",
+              "name": "sourceDatasetId",
+              "value": "YOUR_APIFY_DATASET_ID",
+              "type": "string"
+            },
+            {
+              "id": "primary-key",
+              "name": "primaryKeyColumn",
+              "value": "id",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "sheets-sync-config",
+      "name": "Configure Sheet & Dataset",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/structmint~google-sheets-dataset-sync/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ operationMode: 'export_service_account', spreadsheetUrlOrId: $json.spreadsheetUrlOrId, sheetName: 'Apify Data', writeMode: 'upsert', primaryKeyColumn: $json.primaryKeyColumn, sourceDatasetId: $json.sourceDatasetId, flattenNestedObjects: true, skipEmptyRows: true, googleServiceAccountJson: $env.GOOGLE_SERVICE_ACCOUNT_JSON }) }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "apify-sheets-sync",
+      "name": "Upsert Dataset to Google Sheets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    }
+  ],
+  "connections": {
+    "Schedule Every 6 Hours": {
+      "main": [[{ "node": "Configure Sheet & Dataset", "type": "main", "index": 0 }]]
+    },
+    "Configure Sheet & Dataset": {
+      "main": [[{ "node": "Upsert Dataset to Google Sheets", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
