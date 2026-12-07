@@ -1,0 +1,126 @@
+{
+  "name": "16 - Weekly PageSpeed & Core Web Vitals Regression Watch",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [1],
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "weekly-cwv-trigger",
+      "name": "Weekly Schedule (Mon 08:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cwv-urls",
+              "name": "urlsText",
+              "value": "https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/",
+              "type": "string"
+            },
+            {
+              "id": "cwv-watch-key",
+              "name": "watchStateKey",
+              "value": "weekly-cwv-prod",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "set-cwv-config",
+      "name": "CWV Watch Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/structmint~pagespeed-lighthouse-cwv-auditor/run-sync-get-dataset-items?maxTotalChargeUsd=0.15",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ urlsText: $json.urlsText, strategy: 'mobile', engine: 'lighthouse_local', watchMode: true, watchStateKey: $json.watchStateKey, regressionThresholdPoints: 5, exportCsv: true }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "apify-cwv-audit",
+      "name": "Audit Core Web Vitals & Regression",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has-regression",
+              "leftValue": "={{ $json.scoreDelta?.regressionDetected === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-cwv-regression",
+      "name": "Alert Only on Performance Regression",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 300]
+    }
+  ],
+  "connections": {
+    "Weekly Schedule (Mon 08:00)": {
+      "main": [[{ "node": "CWV Watch Config", "type": "main", "index": 0 }]]
+    },
+    "CWV Watch Config": {
+      "main": [[{ "node": "Audit Core Web Vitals & Regression", "type": "main", "index": 0 }]]
+    },
+    "Audit Core Web Vitals & Regression": {
+      "main": [[{ "node": "Alert Only on Performance Regression", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "name": "14 - Scanned PDF & Receipt OCR to Clean Markdown & RAG Chunks",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-ocr-trigger",
+      "name": "Manual or Webhook Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ocr-urls",
+              "name": "urlsText",
+              "value": "https://raw.githubusercontent.com/kamalmosadegh/pdf-slice/main/tests/fixtures/scanned.pdf",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "set-ocr-input",
+      "name": "Target PDF / Receipt URLs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/structmint~pdf-image-ocr-text-extractor/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ urlsText: $json.urlsText, ocrMode: 'auto', outputFormat: 'markdown', autoRotate: true, includeRagChunks: true, maxPagesPerPdf: 25 }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "apify-ocr-extract",
+      "name": "Run Hybrid RapidOCR Extractor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    }
+  ],
+  "connections": {
+    "Manual or Webhook Trigger": {
+      "main": [[{ "node": "Target PDF / Receipt URLs", "type": "main", "index": 0 }]]
+    },
+    "Target PDF / Receipt URLs": {
+      "main": [[{ "node": "Run Hybrid RapidOCR Extractor", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

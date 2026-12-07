@@ -1,0 +1,137 @@
+{
+  "name": "09 - PDF Structured Tables & Report-Change Watch (Only Changed Alerts)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8,
+              "triggerAtMinute": 15
+            }
+          ]
+        }
+      },
+      "id": "schedule-daily-pdf-watch",
+      "name": "Daily Schedule (08:15)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "pdf-url",
+              "name": "pdfUrl",
+              "value": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf",
+              "type": "string"
+            },
+            {
+              "id": "watch-key",
+              "name": "watchStateKey",
+              "value": "public-cloud-fee-schedule",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "set-watch-config",
+      "name": "Watch Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/structmint~pdf-structured-tables-watch/run-sync-get-dataset-items?maxTotalChargeUsd=0.05",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ pdfUrls: [$json.pdfUrl], watchMode: true, onlyChanged: true, watchStateKey: $json.watchStateKey, storeCellValuesForDiff: true, tableStrategy: 'auto', includeMarkdown: false, includeRagChunks: false }) }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "apify-pdf-tables-watch",
+      "name": "Extract PDF Tables & Check Changes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has-doc-id",
+              "leftValue": "={{ $json.documentId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-pdf-changed",
+      "name": "Skip Unchanged PDFs",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const doc = $input.first().json;\nconst diff = doc.reportDiff || {};\nconst changes = Array.isArray(diff.cellChanges) ? diff.cellChanges : [];\nconst lines = [\n  `PDF Report Update (${doc.watchStatus})`,\n  `Source: ${doc.sourceUrl}`,\n  `Pages: ${doc.pageCount} | Tables: ${doc.tablesCount} (${doc.totalTableRows} rows)`,\n  `Diff: tablesChanged=${diff.tablesChanged ?? 0}, rowsAdded=${diff.rowsAddedCount ?? 0}, rowsRemoved=${diff.rowsRemovedCount ?? 0}`,\n];\nfor (const c of changes.slice(0, 10)) {\n  lines.push(`- Table #${c.tableIndex + 1} (p.${c.pageNumber}) [${c.rowKey} / ${c.column}]: ${c.previousValue} -> ${c.currentValue}`);\n}\nreturn [{ json: { summaryMarkdown: lines.join('\\n'), documentId: doc.documentId, tables: doc.tables, reportDiff: diff } }];"
+      },
+      "id": "format-pdf-change-digest",
+      "name": "Format Table Change Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1160, 220]
+    }
+  ],
+  "connections": {
+    "Daily Schedule (08:15)": {
+      "main": [[{ "node": "Watch Config", "type": "main", "index": 0 }]]
+    },
+    "Watch Config": {
+      "main": [[{ "node": "Extract PDF Tables & Check Changes", "type": "main", "index": 0 }]]
+    },
+    "Extract PDF Tables & Check Changes": {
+      "main": [[{ "node": "Skip Unchanged PDFs", "type": "main", "index": 0 }]]
+    },
+    "Skip Unchanged PDFs": {
+      "main": [[{ "node": "Format Table Change Digest", "type": "main", "index": 0 }], []]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
