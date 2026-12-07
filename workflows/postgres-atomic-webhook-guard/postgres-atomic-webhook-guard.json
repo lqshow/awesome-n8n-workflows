@@ -1,0 +1,109 @@
+{
+  "name": "Atomic Webhook Idempotency Guard (Postgres / Supabase) — Starter Template",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Stop Duplicate Webhook Writes in n8n (Atomic Postgres Claim)\n\nBuilt by **AI Toolcast** (https://aitoolcast.com/tools/webhook-sequence-fixtures/).\n\n### How it works\n1. Computes a deterministic `idempotency_key` (header/event ID or canonical SHA-256 fallback).\n2. Executes `INSERT ... ON CONFLICT (idempotency_key) DO NOTHING RETURNING *` in Postgres/Supabase.\n3. Only the first execution receives a returned row and proceeds downstream. All duplicate retries get a clean HTTP 200 ACK so Stripe/Shopify stops retrying.\n\n### Setup SQL\n```sql\nCREATE TABLE IF NOT EXISTS webhook_claims (\n  idempotency_key TEXT PRIMARY KEY,\n  payload_sha256 TEXT NOT NULL,\n  created_at TIMESTAMPTZ DEFAULT NOW()\n);\n```\n\nWant Airtable + Google Sheets guards, out-of-order state protection, and 6 automated replay fixtures? See the full **$29 n8n Webhook Idempotency Pack** at https://aitoolcast.com/products/n8n-webhook-idempotency-pack/",
+        "height": 360,
+        "width": 460,
+        "color": 4
+      },
+      "id": "starter-sticky",
+      "name": "README & Setup SQL",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [160, 60]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "atomic-webhook-starter",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "starter-webhook",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 480]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first().json;\nconst headers = item.headers || {};\nconst body = item.body || item;\nconst sha = crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex');\nconst key = String(headers['x-idempotency-key'] || body.event_id || body.id || `sha256:${sha.slice(0, 32)}`);\nreturn [{ json: { idempotency_key: key, payload_sha256: sha, payload: body } }];"
+      },
+      "id": "starter-code",
+      "name": "Derive Idempotency Key",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 480]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO webhook_claims (idempotency_key, payload_sha256)\nVALUES ('{{ $json.idempotency_key }}', '{{ $json.payload_sha256 }}')\nON CONFLICT (idempotency_key) DO NOTHING\nRETURNING idempotency_key;",
+        "options": {}
+      },
+      "id": "starter-pg",
+      "name": "Postgres Atomic Claim",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [700, 480],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.idempotency_key) }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ]
+        }
+      },
+      "id": "starter-if",
+      "name": "IF First Delivery",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [940, 480]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'processed', idempotency_key: $('Derive Idempotency Key').first().json.idempotency_key } }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "starter-ok",
+      "name": "Respond 200 Processed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1180, 380]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'duplicate_skipped', idempotency_key: $('Derive Idempotency Key').first().json.idempotency_key } }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "starter-dup",
+      "name": "Respond 200 Duplicate ACK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1180, 580]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": { "main": [[{ "node": "Derive Idempotency Key", "type": "main", "index": 0 }]] },
+    "Derive Idempotency Key": { "main": [[{ "node": "Postgres Atomic Claim", "type": "main", "index": 0 }]] },
+    "Postgres Atomic Claim": { "main": [[{ "node": "IF First Delivery", "type": "main", "index": 0 }]] },
+    "IF First Delivery": {
+      "main": [
+        [{ "node": "Respond 200 Processed", "type": "main", "index": 0 }],
+        [{ "node": "Respond 200 Duplicate ACK", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "templateAuthor": "AI Toolcast" }
+}
