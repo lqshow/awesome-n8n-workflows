@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Postgres Atomic Webhook Idempotency Guard](./workflows/postgres-atomic-webhook-guard/)
+
+A 7-node n8n starter workflow using PostgreSQL `INSERT ... ON CONFLICT DO NOTHING RETURNING` to block duplicate webhook writes under retries and concurrent bursts while returning `HTTP 200` on duplicates.
+
+**Key Features**: Atomic SQL idempotency claim, built-in n8n nodes only (no external plugins), deterministic `HTTP 200` duplicate acknowledgement, includes `curl` replay test demo
+
+**Tech Stack**: n8n built-in nodes + PostgreSQL / Supabase. Companion MIT test fixtures at [AIToolcast/webhook-sequence-fixtures](https://github.com/AIToolcast/webhook-sequence-fixtures).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
