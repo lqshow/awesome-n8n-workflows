@@ -1,0 +1,265 @@
+{
+  "name": "Weekly ad performance brief to Slack with Sprites MCP and Claude",
+  "nodes": [
+    {
+      "id": "03e8fac3-c3d9-5a10-8ec8-8556c7a84bf5",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -200
+      ],
+      "parameters": {
+        "content": "## Weekly ad performance brief to Slack with Sprites\n\nEvery Monday at 8:00 an AI agent asks Sprites how each connected ad channel (Google, Meta, LinkedIn, TikTok, Reddit, Microsoft) did last week against the week before, and posts a short brief to a Slack channel.\n\nRead-only: the agent can use Sprites' `analyze` tool and nothing that changes your accounts.\n\n### Setup\n1. Connect your ad accounts in Sprites.\n2. Set the credentials (see the red note).\n3. In **Settings**, paste the Slack channel id and, optionally, narrow the channels.\n4. Run **Run it now** once to test, then activate the workflow.",
+        "width": 520,
+        "height": 520
+      }
+    },
+    {
+      "id": "88203a74-0b90-5858-b6f6-730e7c7ddedc",
+      "name": "Credentials setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        360
+      ],
+      "parameters": {
+        "content": "## Credentials setup\n\n**1. Sprites MCP (MCP OAuth2 API).** Open the **Sprites MCP** node, create a new *MCP OAuth2 API* credential with server URL `https://mcp.sprites.ai/mcp`, click **Connect** and sign in to Sprites. You need a [Sprites](https://www.sprites.ai) account with your ad accounts connected in its integrations menu.\n\n**2. Anthropic.** Add your Anthropic API key to **Claude chat model**. Any other chat model node works too.\n\n**3. Slack.** Connect a Slack credential in **Post to Slack** and invite the app to the channel.",
+        "width": 520,
+        "height": 420,
+        "color": 3
+      }
+    },
+    {
+      "id": "3ecb55d3-c6d2-50ae-a2b5-763bfa52086e",
+      "name": "Every Monday at 8:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -120,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "23172f06-8990-560e-b129-af5462d83ed3",
+      "name": "Run it now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -120,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a910c832-fc44-596c-981e-ba9e365ec8d8",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        120,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4b0901bd-935c-5d0a-abaa-8ae877940036",
+              "name": "slack_channel_id",
+              "type": "string",
+              "value": "YOUR_SLACK_CHANNEL_ID"
+            },
+            {
+              "id": "f7c02d63-f77e-52f6-b81e-601330b8f06a",
+              "name": "channels",
+              "type": "string",
+              "value": "all connected ad channels"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "3aa17c2c-c3ac-53eb-8d98-32833d31cd51",
+      "name": "Write the weekly brief",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        380,
+        100
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Today is {{ $now.toFormat('yyyy-MM-dd') }}. Using Sprites, compare the last 7 full days with the 7 days before across every ad channel connected in Sprites ({{ $('Settings').first().json.channels }}). For each channel give spend, conversions and cost per conversion for both weeks and the change. Then name the three campaigns that moved the most and say why, from what Sprites returned.\n\nWrite it as a Slack message under 1,800 characters: a one-line headline, then short bullets. Use Slack mrkdwn (*bold*, - bullets), no tables and no headings.",
+        "options": {
+          "systemMessage": "You are a paid media analyst writing a weekly brief for a marketing team. Sprites tools start a task and may return before it finishes. When a result says the task is still running and gives a run id, call task_status with that run id until it returns the finished result. Report only numbers and findings that Sprites returned; never estimate or invent figures. You cannot approve or apply changes: anything Sprites proposes waits as an approval card in Sprites for a person to approve.",
+          "maxIterations": 12
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "d8a89327-8b30-571b-8638-261331d8edfc",
+      "name": "Claude chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        320,
+        340
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5-5",
+          "cachedResultName": "Claude Sonnet 5.5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      }
+    },
+    {
+      "id": "f4f31ff8-9495-5c1a-9cd1-61e465d891d1",
+      "name": "Sprites MCP",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        520,
+        340
+      ],
+      "parameters": {
+        "endpointUrl": "https://mcp.sprites.ai/mcp",
+        "serverTransport": "httpStreamable",
+        "authentication": "mcpOAuth2Api",
+        "include": "selected",
+        "includeTools": [
+          "analyze",
+          "task_status",
+          "account_status"
+        ],
+        "options": {
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "id": "0eeb8ee0-38c8-5192-b70d-3e96b5dc9394",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        780,
+        100
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.slack_channel_id }}"
+        },
+        "text": "={{ $json.output }}",
+        "otherOptions": {
+          "unfurl_links": false,
+          "includeLinkToWorkflow": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Monday at 8:00": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run it now": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Write the weekly brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the weekly brief": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write the weekly brief",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sprites MCP": {
+      "ai_tool": [
+        [
+          {
+            "node": "Write the weekly brief",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

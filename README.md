@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Sprites Ads Workflows](./workflows/sprites-ads-workflows/)
+
+Four ready-to-import n8n workflows that run Google, Meta, LinkedIn, TikTok, Reddit and Microsoft ad accounts through the hosted Sprites MCP server: weekly ad brief to Slack, daily wasted-spend email, weekly competitor ad watch, and a chat agent for ad accounts.
+
+**Key Features**: n8n MCP Client Tool + AI Agent, no credentials in the JSON, every change Sprites proposes waits for approval in Sprites before anything changes in the ad account
+
+**Tech Stack**: n8n (AI Agent, MCP Client Tool) + [Sprites](https://www.sprites.ai) hosted MCP server (`https://mcp.sprites.ai/mcp`, OAuth). A Sprites account is required (paid; 7-day trial for $1). MIT-licensed upstream at [sprites-ai/n8n-workflows](https://github.com/sprites-ai/n8n-workflows).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
