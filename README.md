@@ -62,6 +62,15 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### 🎯 [Lead Intake + SLA Alerts](./workflows/lead-intake-sla/)
+
+Two free workflows built with built-in n8n nodes only: log every inbound webhook lead to Google Sheets, and get emailed when a lead sits unanswered past 5 min / 1 h / 24 h. No AI, no paid API, no community nodes.
+
+**Key Features**: webhook intake, Google Sheets log, scheduled SLA checks, one email per breach level, zero external services
+
+**Tech Stack**: n8n built-in nodes (Webhook, Code, Google Sheets, Email) + Google account
+
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
