@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3000 1264" width="3000" height="1264" font-family="Inter,Helvetica,Arial,sans-serif">
+<rect width="3000" height="1264" fill="#141414"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#8a8a8a"/></marker></defs>
+<path d="M260,112.0 C320,112.0 240,632.0 300,632.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M260,292.0 C320,292.0 240,632.0 300,632.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M260,592.0 C320,592.0 240,632.0 300,632.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M260,832.0 C320,832.0 240,632.0 300,632.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M260,1012.0 C320,1012.0 240,632.0 300,632.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M260,1172.0 C320,1172.0 240,632.0 300,632.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M500,632.0 C560,632.0 460,632.0 520,632.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M720,611.0 C780,611.0 700,192.0 760,192.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M720,625.0 C780,625.0 700,592.0 760,592.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M720,639.0 C780,639.0 700,872.0 760,872.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M720,653.0 C780,653.0 700,1092.0 760,1092.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M960,192.0 C1020,192.0 920,192.0 980,192.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1180,192.0 C1240,192.0 1140,192.0 1200,192.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1400,185.0 C1460,185.0 1360,92.0 1420,92.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1400,199.0 C1630.0,199.0 1630.0,192.0 1860,192.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1620,92.0 C1680,92.0 1580,92.0 1640,92.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1840,92.0 C1900,92.0 1800,192.0 1860,192.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M2060,192.0 C2120,192.0 2020,192.0 2080,192.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M2280,192.0 C2340,192.0 2240,192.0 2300,192.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M2500,192.0 C2560,192.0 2460,192.0 2520,192.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M2720,192.0 C2780,192.0 2680,192.0 2740,192.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M960,592.0 C1020,592.0 920,592.0 980,592.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1180,585.0 C1240,585.0 1140,512.0 1200,512.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1180,599.0 C1240,599.0 1140,672.0 1200,672.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1400,512.0 C1460,512.0 1360,512.0 1420,512.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M960,872.0 C1020,872.0 920,872.0 980,872.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1180,872.0 C1240,872.0 1140,872.0 1200,872.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M960,1092.0 C1020,1092.0 920,1092.0 980,1092.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1180,1092.0 C1240,1092.0 1140,1092.0 1200,1092.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1400,1092.0 C1460,1092.0 1360,1092.0 1420,1092.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1620,1092.0 C1680,1092.0 1580,1092.0 1640,1092.0" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)"/>
+<rect x="60" y="80" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#D4A84B" stroke-width="2"/>
+<rect x="60" y="80" width="8" height="64" rx="4" fill="#D4A84B"/>
+<text x="78" y="108" fill="#F2EFE8" font-size="15" font-weight="600">Gmail: Neue Rechnung</text>
+<text x="78" y="128" fill="#9a9a9a" font-size="12">gmailTrigger</text>
+<rect x="60" y="260" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#D4A84B" stroke-width="2"/>
+<rect x="60" y="260" width="8" height="64" rx="4" fill="#D4A84B"/>
+<text x="78" y="288" fill="#F2EFE8" font-size="15" font-weight="600">Upload-Formular</text>
+<text x="78" y="308" fill="#9a9a9a" font-size="12">formTrigger</text>
+<rect x="60" y="560" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#D4A84B" stroke-width="2"/>
+<rect x="60" y="560" width="8" height="64" rx="4" fill="#D4A84B"/>
+<text x="78" y="588" fill="#F2EFE8" font-size="15" font-weight="600">Freigabe-Link</text>
+<text x="78" y="608" fill="#9a9a9a" font-size="12">webhook</text>
+<rect x="60" y="800" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#D4A84B" stroke-width="2"/>
+<rect x="60" y="800" width="8" height="64" rx="4" fill="#D4A84B"/>
+<text x="78" y="828" fill="#F2EFE8" font-size="15" font-weight="600">Täglich 08:00</text>
+<text x="78" y="848" fill="#9a9a9a" font-size="12">scheduleTrigger</text>
+<rect x="60" y="980" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#D4A84B" stroke-width="2"/>
+<rect x="60" y="980" width="8" height="64" rx="4" fill="#D4A84B"/>
+<text x="78" y="1008" fill="#F2EFE8" font-size="15" font-weight="600">Monatlicher Export</text>
+<text x="78" y="1028" fill="#9a9a9a" font-size="12">scheduleTrigger</text>
+<rect x="60" y="1140" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#D4A84B" stroke-width="2"/>
+<rect x="60" y="1140" width="8" height="64" rx="4" fill="#D4A84B"/>
+<text x="78" y="1168" fill="#F2EFE8" font-size="15" font-weight="600">Export jetzt starten</text>
+<text x="78" y="1188" fill="#9a9a9a" font-size="12">manualTrigger</text>
+<rect x="300" y="600" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="300" y="600" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="318" y="628" fill="#F2EFE8" font-size="15" font-weight="600">Settings</text>
+<text x="318" y="648" fill="#9a9a9a" font-size="12">code</text>
+<rect x="520" y="600" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="520" y="600" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="538" y="628" fill="#F2EFE8" font-size="15" font-weight="600">Route</text>
+<text x="538" y="648" fill="#9a9a9a" font-size="12">switch</text>
+<rect x="760" y="160" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="760" y="160" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="778" y="188" fill="#F2EFE8" font-size="15" font-weight="600">Dateien aufteilen</text>
+<text x="778" y="208" fill="#9a9a9a" font-size="12">code</text>
+<rect x="980" y="160" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="980" y="160" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="998" y="188" fill="#F2EFE8" font-size="15" font-weight="600">Rechnung lesen</text>
+<text x="998" y="208" fill="#9a9a9a" font-size="12">code</text>
+<rect x="1200" y="160" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="1200" y="160" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="1218" y="188" fill="#F2EFE8" font-size="15" font-weight="600">KI nötig?</text>
+<text x="1218" y="208" fill="#9a9a9a" font-size="12">if</text>
+<rect x="1420" y="60" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#6CC59A" stroke-width="2"/>
+<rect x="1420" y="60" width="8" height="64" rx="4" fill="#6CC59A"/>
+<text x="1438" y="88" fill="#F2EFE8" font-size="15" font-weight="600">KI liest PDF</text>
+<text x="1438" y="108" fill="#9a9a9a" font-size="12">httpRequest</text>
+<rect x="1640" y="60" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="1640" y="60" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="1658" y="88" fill="#F2EFE8" font-size="15" font-weight="600">KI-Antwort lesen</text>
+<text x="1658" y="108" fill="#9a9a9a" font-size="12">code</text>
+<rect x="1860" y="160" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="1860" y="160" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="1878" y="188" fill="#F2EFE8" font-size="15" font-weight="600">Rechnung prüfen</text>
+<text x="1878" y="208" fill="#9a9a9a" font-size="12">code</text>
+<rect x="2080" y="160" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#6CC59A" stroke-width="2"/>
+<rect x="2080" y="160" width="8" height="64" rx="4" fill="#6CC59A"/>
+<text x="2098" y="188" fill="#F2EFE8" font-size="15" font-weight="600">Original archivieren</text>
+<text x="2098" y="208" fill="#9a9a9a" font-size="12">googleDrive</text>
+<rect x="2300" y="160" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="2300" y="160" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="2318" y="188" fill="#F2EFE8" font-size="15" font-weight="600">Zeile vorbereiten</text>
+<text x="2318" y="208" fill="#9a9a9a" font-size="12">code</text>
+<rect x="2520" y="160" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#6CC59A" stroke-width="2"/>
+<rect x="2520" y="160" width="8" height="64" rx="4" fill="#6CC59A"/>
+<text x="2538" y="188" fill="#F2EFE8" font-size="15" font-weight="600">Ins Rechnungsbuch</text>
+<text x="2538" y="208" fill="#9a9a9a" font-size="12">googleSheets</text>
+<rect x="2740" y="160" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#6CC59A" stroke-width="2"/>
+<rect x="2740" y="160" width="8" height="64" rx="4" fill="#6CC59A"/>
+<text x="2758" y="188" fill="#F2EFE8" font-size="15" font-weight="600">Telegram: Freigabe anfr…</text>
+<text x="2758" y="208" fill="#9a9a9a" font-size="12">telegram</text>
+<rect x="760" y="560" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="760" y="560" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="778" y="588" fill="#F2EFE8" font-size="15" font-weight="600">Freigabe prüfen</text>
+<text x="778" y="608" fill="#9a9a9a" font-size="12">code</text>
+<rect x="980" y="560" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="980" y="560" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="998" y="588" fill="#F2EFE8" font-size="15" font-weight="600">Gültig?</text>
+<text x="998" y="608" fill="#9a9a9a" font-size="12">if</text>
+<rect x="1200" y="480" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#6CC59A" stroke-width="2"/>
+<rect x="1200" y="480" width="8" height="64" rx="4" fill="#6CC59A"/>
+<text x="1218" y="508" fill="#F2EFE8" font-size="15" font-weight="600">Status eintragen</text>
+<text x="1218" y="528" fill="#9a9a9a" font-size="12">googleSheets</text>
+<rect x="1420" y="480" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="1420" y="480" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="1438" y="508" fill="#F2EFE8" font-size="15" font-weight="600">Seite: Erledigt</text>
+<text x="1438" y="528" fill="#9a9a9a" font-size="12">code</text>
+<rect x="1200" y="640" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="1200" y="640" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="1218" y="668" fill="#F2EFE8" font-size="15" font-weight="600">Seite: Ungültig</text>
+<text x="1218" y="688" fill="#9a9a9a" font-size="12">code</text>
+<rect x="760" y="840" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#6CC59A" stroke-width="2"/>
+<rect x="760" y="840" width="8" height="64" rx="4" fill="#6CC59A"/>
+<text x="778" y="868" fill="#F2EFE8" font-size="15" font-weight="600">Rechnungsbuch lesen</text>
+<text x="778" y="888" fill="#9a9a9a" font-size="12">googleSheets</text>
+<rect x="980" y="840" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="980" y="840" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="998" y="868" fill="#F2EFE8" font-size="15" font-weight="600">Fällige finden</text>
+<text x="998" y="888" fill="#9a9a9a" font-size="12">code</text>
+<rect x="1200" y="840" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#6CC59A" stroke-width="2"/>
+<rect x="1200" y="840" width="8" height="64" rx="4" fill="#6CC59A"/>
+<text x="1218" y="868" fill="#F2EFE8" font-size="15" font-weight="600">Telegram: Erinnerung</text>
+<text x="1218" y="888" fill="#9a9a9a" font-size="12">telegram</text>
+<rect x="760" y="1060" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#6CC59A" stroke-width="2"/>
+<rect x="760" y="1060" width="8" height="64" rx="4" fill="#6CC59A"/>
+<text x="778" y="1088" fill="#F2EFE8" font-size="15" font-weight="600">Rechnungsbuch lesen (Ex…</text>
+<text x="778" y="1108" fill="#9a9a9a" font-size="12">googleSheets</text>
+<rect x="980" y="1060" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="980" y="1060" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="998" y="1088" fill="#F2EFE8" font-size="15" font-weight="600">Export-CSV bauen</text>
+<text x="998" y="1108" fill="#9a9a9a" font-size="12">code</text>
+<rect x="1200" y="1060" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#6CC59A" stroke-width="2"/>
+<rect x="1200" y="1060" width="8" height="64" rx="4" fill="#6CC59A"/>
+<text x="1218" y="1088" fill="#F2EFE8" font-size="15" font-weight="600">Telegram: CSV senden</text>
+<text x="1218" y="1108" fill="#9a9a9a" font-size="12">telegram</text>
+<rect x="1420" y="1060" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#7FA7D9" stroke-width="2"/>
+<rect x="1420" y="1060" width="8" height="64" rx="4" fill="#7FA7D9"/>
+<text x="1438" y="1088" fill="#F2EFE8" font-size="15" font-weight="600">Als exportiert markieren</text>
+<text x="1438" y="1108" fill="#9a9a9a" font-size="12">code</text>
+<rect x="1640" y="1060" width="200" height="64" rx="10" fill="#1f1f1f" stroke="#6CC59A" stroke-width="2"/>
+<rect x="1640" y="1060" width="8" height="64" rx="4" fill="#6CC59A"/>
+<text x="1658" y="1088" fill="#F2EFE8" font-size="15" font-weight="600">Exportiert eintragen</text>
+<text x="1658" y="1108" fill="#9a9a9a" font-size="12">googleSheets</text>
+<rect x="20" y="18" width="14" height="14" rx="3" fill="#D4A84B"/><text x="40" y="30" fill="#cfcfcf" font-size="14">Trigger</text>
+<rect x="170" y="18" width="14" height="14" rx="3" fill="#B784F7"/><text x="190" y="30" fill="#cfcfcf" font-size="14">AI</text>
+<rect x="320" y="18" width="14" height="14" rx="3" fill="#7FA7D9"/><text x="340" y="30" fill="#cfcfcf" font-size="14">Logic / code</text>
+<rect x="470" y="18" width="14" height="14" rx="3" fill="#6CC59A"/><text x="490" y="30" fill="#cfcfcf" font-size="14">Integration</text>
+</svg>

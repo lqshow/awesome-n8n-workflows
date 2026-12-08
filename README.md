@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### 🧾 [German E-Rechnung Autopilot](./workflows/german-e-rechnung-autopilot/)
+
+Reads German e-invoices (XRechnung UBL/CII and ZUGFeRD) with a custom parser in Code nodes, checks every invoice in code, and asks for approval in Telegram before archiving. Includes [5 fictional test invoices](./workflows/german-e-rechnung-autopilot/test-invoices/) and a [workflow diagram](./workflows/german-e-rechnung-autopilot/docs/workflow.svg).
+
+**Key Features**: No AI cost for structured invoices (Gemini only as PDF fallback), checks for sums, VAT, IBAN checksum, VAT ID and duplicates, Telegram approval, Skonto/due-date reminders, monthly DATEV-style CSV export
+
+**Tech Stack**: n8n + JavaScript Code nodes + Google Gemini + Google Drive + Google Sheets + Telegram Bot API. MIT-licensed upstream at [Alikousha/n8n-automations](https://github.com/Alikousha/n8n-automations).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
