@@ -1,0 +1,534 @@
+{
+  "name": "Find decision-makers with work emails using PeopleSearch.im and Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "a1",
+      "name": "Every morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Companies"
+        },
+        "options": {}
+      },
+      "id": "a2",
+      "name": "Read target companies",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ String($json['Company or website'] ?? '').trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ !String($json.Status ?? '').trim() || String($json.Status).trim().toLowerCase().startsWith('stopped') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a3",
+      "name": "Not researched yet",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "maxItems": 20
+      },
+      "id": "a4",
+      "name": "At most 20 companies a run",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "a5",
+      "name": "One company at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "person",
+        "operation": "deliver",
+        "query": "={{ (String($json.Roles ?? '').trim() || 'Founders, CEOs or heads of sales') + ' at ' + String($json['Company or website']).trim() }}",
+        "count": "={{ Math.min(25, Math.max(1, Number($json['Contacts wanted']) || 3)) }}",
+        "withEmail": true
+      },
+      "id": "a6",
+      "name": "Find decision-makers with work emails",
+      "type": "n8n-nodes-peoplesearch.peopleSearch",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        100
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per person found, in the Contacts tab's columns. A refusal or an empty answer gives no contacts here;\n// the company's Status says what happened (the other branch).\nconst company = $('One company at a time').first().json;\nconst target = String(company['Company or website'] || '').trim();\nconst foundOn = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });\nreturn $input.all()\n  .filter((item) => item.json && item.json.profile)\n  .map((item) => {\n    const p = item.json.profile;\n    const status = p.emailStatus === 'found'\n      ? (/ultra|very|^sure/i.test(p.emailCertainty || '') ? 'Verified' : 'Likely')\n      : p.emailStatus === 'searching' ? 'Still searching'\n      : p.emailStatus === 'unconfirmed' ? 'Unconfirmed'\n      : 'No work email found';\n    return { json: {\n      'PeopleSearch.im ID': item.json.id || '',\n      'Target company': target,\n      Name: p.name || '',\n      'Job title': p.title || '',\n      Company: p.company || '',\n      Email: p.emailStatus === 'found' ? (p.email || '') : '',\n      'Email status': status,\n      LinkedIn: p.linkedinUrl || '',\n      Location: p.location || '',\n      'Found on': foundOn,\n    } };\n  });"
+      },
+      "id": "a7",
+      "name": "Shape contacts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Contacts"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "PeopleSearch.im ID"
+          ],
+          "schema": [
+            {
+              "id": "PeopleSearch.im ID",
+              "displayName": "PeopleSearch.im ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Target company",
+              "displayName": "Target company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Job title",
+              "displayName": "Job title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email status",
+              "displayName": "Email status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "LinkedIn",
+              "displayName": "LinkedIn",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Found on",
+              "displayName": "Found on",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a8",
+      "name": "Add or update contacts",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1600,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item: the company row with its new Status. Out of credits (or any refusal) is written as \"Stopped: <the API's\n// own sentence>\", which names how to add credits; such a row is picked up again on the next run.\nconst company = $('One company at a time').first().json;\nconst items = $input.all();\nconst people = items.filter((item) => item.json && item.json.profile);\nconst failed = items.find((item) => item.error || (item.json && item.json.error));\nconst withEmail = people.filter((item) => item.json.profile.emailStatus === 'found').length;\nconst on = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });\nlet status;\nif (people.length) status = `Done ${on}: ${people.length} contact${people.length === 1 ? '' : 's'}, ${withEmail} with verified work email${withEmail === 1 ? '' : 's'}`;\nelse if (failed) {\n  // The node's own error carries PeopleSearch.im's sentence (for example how to add credits) in its description;\n  // the item's json holds only n8n's short title for the HTTP status.\n  const e = failed.error || {};\n  const said = e.description || (e.context && e.context.data && e.context.data.message) || failed.json.error;\n  status = `Stopped: ${String(typeof said === 'string' ? said : (said && said.message) || 'PeopleSearch.im did not answer').slice(0, 1500)}`;\n}\nelse status = `Done ${on}: nobody found in these roles. Try wider roles or the company's website.`;\nreturn [{ json: { 'Company or website': company['Company or website'], Status: status } }];"
+      },
+      "id": "a9",
+      "name": "Shape company status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Companies"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Company or website"
+          ],
+          "schema": [
+            {
+              "id": "Company or website",
+              "displayName": "Company or website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Roles",
+              "displayName": "Roles",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Contacts wanted",
+              "displayName": "Contacts wanted",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a10",
+      "name": "Mark company researched",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1600,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Research target accounts every morning: decision-makers with verified work emails\n\nKeep a list of companies you want to sell to in Google Sheets. Every morning this workflow takes the companies not researched yet, finds the people in the roles you ask for with **PeopleSearch.im**, adds them to a Contacts tab with their verified work emails, and marks each company with what it found.\n\n**Who it is for:** founders, SDRs and account executives who do account-based prospecting, and recruiters who map teams at target companies.\n\n### How it works\n1. **Every morning** starts the run (or click Execute workflow).\n2. **Read target companies** reads the Companies tab, and **Not researched yet** keeps the rows whose Status is empty or starts with \"Stopped\".\n3. **At most 20 companies a run** caps the run so a long list never spends more credits than you expect.\n4. **One company at a time** takes the companies one by one: **Find decision-makers with work emails** asks PeopleSearch.im for the roles at that company (for example \"Head of Sales or VP Sales at hubspot.com\") and looks up each person's verified work email.\n5. **Add or update contacts** writes the people to the Contacts tab, matched on their PeopleSearch.im ID so a re-run never duplicates anyone.\n6. **Mark company researched** writes the outcome into the company's Status, for example \"Done 2 Dec 2026: 3 contacts, 2 with verified work emails\".\n\n### Set up (5 minutes)\n1. Make a Google Sheet with two tabs:\n   - **Companies**, first row: `Company or website`, `Roles`, `Contacts wanted`, `Status`\n   - **Contacts**, first row: `PeopleSearch.im ID`, `Target company`, `Name`, `Job title`, `Company`, `Email`, `Email status`, `LinkedIn`, `Location`, `Found on`\n2. Add a few companies. A website (`hubspot.com`) is the most exact; a name works too. Roles in plain English, for example `Head of Sales or VP Sales`. Leave Roles empty for founders, CEOs and heads of sales.\n3. Get an API key at [peoplesearch.im/developers](https://peoplesearch.im/developers). New accounts get free credits to try it.\n4. In **Find decision-makers with work emails**, create a PeopleSearch.im credential with the key.\n5. In the three Google Sheets nodes, pick your Google credential, the file and the tab.\n6. Click **Execute workflow** with two or three companies first, then activate it.\n\n### Cost\nPeopleSearch.im charges 1 credit per person new to your account and 1 more per verified email found (refunded when none is found). People you found before cost nothing. With 3 contacts per company, a company costs at most 6 credits.\n\n### Customize\n- Change the schedule, or the cap of 20 companies a run, in **Every morning** and **At most 20 companies a run**.\n- Set **Contacts wanted** per company (1 to 25; 3 when empty).\n- Swap the Contacts tab for your CRM: the **Shape contacts** node gives one clean item per person.",
+        "height": 1180,
+        "width": 620,
+        "color": 4
+      },
+      "id": "s1",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Finding the people\n**Find decision-makers with work emails** is the PeopleSearch.im node (Person > Unlock Many) with **With Verified Work Emails** on. It reads the request in plain English, so the role and the company go in one sentence.\n\nWhen nobody matches, the company is marked so you can widen the roles. When the account runs out of credits, PeopleSearch.im's own message (with the link to add credits) is written into Status as \"Stopped: ...\", and that company is tried again on the next run.",
+        "height": 300,
+        "width": 460,
+        "color": 7
+      },
+      "id": "s2",
+      "name": "Finding the people",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### The two tabs\nThe Contacts tab is updated, never duplicated: the match column is **PeopleSearch.im ID**. The Companies tab is updated on **Company or website**, so keep each company on one row.",
+        "height": 200,
+        "width": 460,
+        "color": 7
+      },
+      "id": "s3",
+      "name": "The two tabs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        -280
+      ]
+    }
+  ],
+  "connections": {
+    "Every morning": {
+      "main": [
+        [
+          {
+            "node": "Read target companies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read target companies": {
+      "main": [
+        [
+          {
+            "node": "Not researched yet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not researched yet": {
+      "main": [
+        [
+          {
+            "node": "At most 20 companies a run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "At most 20 companies a run": {
+      "main": [
+        [
+          {
+            "node": "One company at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One company at a time": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Find decision-makers with work emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find decision-makers with work emails": {
+      "main": [
+        [
+          {
+            "node": "Shape contacts",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Shape company status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape contacts": {
+      "main": [
+        [
+          {
+            "node": "Add or update contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape company status": {
+      "main": [
+        [
+          {
+            "node": "Mark company researched",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark company researched": {
+      "main": [
+        [
+          {
+            "node": "One company at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
