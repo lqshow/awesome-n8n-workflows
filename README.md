@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Target Account Research & Verified Work Emails](./workflows/peoplesearch-account-research/)
+
+Read target company domains from a Google Sheets `Companies` tab on a schedule, find decision makers in your chosen roles with verified work emails, and append them to a `Contacts` tab without duplicating processed accounts.
+
+**Key Features**: Scheduled Google Sheets sync, plain-English role targeting, verified work email enrichment, duplicate-safe row tracking
+
+**Tech Stack**: n8n Schedule Trigger + Google Sheets + [PeopleSearch.im API](https://peoplesearch.im/developers/n8n). A PeopleSearch.im account is required (10 free starter credits included; pay-as-you-go after). Workflow and documentation are Apache-2.0.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
