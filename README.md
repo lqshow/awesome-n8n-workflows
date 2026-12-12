@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [n8n Agent Guard (Free AI-Agent Reliability Pack)](./workflows/n8n-agent-guard/)
+
+Three zero-dependency built-in-node n8n guard sub-workflows that fix DeepSeek `<think>` JSON parse crashes, redact secrets and classify retryable 4xx/5xx tool errors, and catch empty tool observations to prevent agent hallucinations. Includes [payload tests and expected JSON outputs](./workflows/n8n-agent-guard/DEMO.md).
+
+**Key Features**: Sandbox-safe pure JS Code nodes (no `NODE_FUNCTION_ALLOW_BUILTIN`), unclosed `<think>` repair, Bearer/API-key error redaction, empty-observation cache recovery & `retry_or_halt` directives
+
+**Tech Stack**: n8n built-in nodes (`executeWorkflowTrigger`, `code`, `if`, `httpRequest`) · MIT starter from [mheci/n8n-agent-guard](https://github.com/mheci/n8n-agent-guard) (optional Pro Cost-Guard pack on [Gumroad](https://killyoursh.gumroad.com/l/n8n-agent-guard)).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
