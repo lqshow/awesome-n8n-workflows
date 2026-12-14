@@ -1,0 +1,196 @@
+{
+  "name": "B2B Outreach Pre-Flight \u2014 Email Verifier, DMARC & Mailinblack Gateway Guard (Apify)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Trigger (Replace with CRM / Sheet / Webhook)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { emails: ['hello@apify.com', 'support@stripe.com', 'contact@example.com'] } }];"
+      },
+      "id": "sample-leads",
+      "name": "Prepare Email Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/yannabadie~b2b-email-deliverability-gateway-verifier/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ mode: 'verify_emails', emails: $json.emails, enableSmtpProbe: false }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "apify-email-verifier",
+      "name": "Apify \u2014 Bulk Email Verifier & Anti-Spam Gateway Auditor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        300
+      ],
+      "notes": "Set HTTP Header Auth credential: Name=Authorization, Value=Bearer YOUR_APIFY_TOKEN"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.has_mx }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.challenge_response_gateway }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              }
+            },
+            {
+              "id": "c3",
+              "leftValue": "={{ $json.is_disposable }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "filter-clean",
+      "name": "Safe for B2B Outreach? (MX OK + No Mailinblack + Not Disposable)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(i => ({ json: { status: 'READY_FOR_OUTREACH', email: i.json.email, gateway: i.json.primary_gateway, score: i.json.domain_deliverability_score, dmarc: i.json.dmarc_policy } }));"
+      },
+      "id": "outreach-ready",
+      "name": "Outreach Ready (Route to Sequencer / CRM)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(i => ({ json: { status: 'QUARANTINED', email: i.json.email, warning: i.json.outreach_warning || i.json.verdict, gateway: i.json.primary_gateway } }));"
+      },
+      "id": "quarantine-branch",
+      "name": "Quarantine (No MX / Disposable / Mailinblack)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1220,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger (Replace with CRM / Sheet / Webhook)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Email Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Email Batch": {
+      "main": [
+        [
+          {
+            "node": "Apify \u2014 Bulk Email Verifier & Anti-Spam Gateway Auditor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify \u2014 Bulk Email Verifier & Anti-Spam Gateway Auditor": {
+      "main": [
+        [
+          {
+            "node": "Safe for B2B Outreach? (MX OK + No Mailinblack + Not Disposable)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Safe for B2B Outreach? (MX OK + No Mailinblack + Not Disposable)": {
+      "main": [
+        [
+          {
+            "node": "Outreach Ready (Route to Sequencer / CRM)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Quarantine (No MX / Disposable / Mailinblack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

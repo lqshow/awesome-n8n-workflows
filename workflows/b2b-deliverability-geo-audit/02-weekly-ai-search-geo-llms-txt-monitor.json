@@ -1,0 +1,125 @@
+{
+  "name": "Weekly AI Search (GEO), llms.txt & Robots AI Bot Matrix Auditor (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "schedule-weekly",
+      "name": "Weekly Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { domains: ['apify.com', 'stripe.com', 'linear.app', 'vercel.com', 'supabase.com'], maxUrlsPerDomain: 5 } }];"
+      },
+      "id": "target-domains",
+      "name": "Target & Competitor Domains",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/yannabadie~ai-search-geo-llms-txt-sitemap-auditor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ mode: 'audit_domains', domains: $json.domains, maxUrlsPerDomain: $json.maxUrlsPerDomain, checkBrokenLinks: true }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "apify-geo-auditor",
+      "name": "Apify \u2014 AI Search GEO, llms.txt & Sitemap Auditor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        300
+      ],
+      "notes": "Set HTTP Header Auth credential: Name=Authorization, Value=Bearer YOUR_APIFY_TOKEN"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.filter(i => i.json.recordType === 'domain_geo_audit').map(i => ({ json: { domain: i.json.domain, score: i.json.geoReadinessScore, grade: i.json.grade, llmsTxt: i.json.llmsTxt?.present, llmsFullTxt: i.json.llmsFullTxt?.present, sitemapUrls: i.json.sitemap?.totalUrlsDiscovered, aiBotsMatrix: i.json.aiBotsMatrix, fixes: i.json.remediationActions } }));"
+      },
+      "id": "format-geo-report",
+      "name": "Extract GEO Score & Remediation Checklist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Weekly Schedule": {
+      "main": [
+        [
+          {
+            "node": "Target & Competitor Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Target & Competitor Domains": {
+      "main": [
+        [
+          {
+            "node": "Apify \u2014 AI Search GEO, llms.txt & Sitemap Auditor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify \u2014 AI Search GEO, llms.txt & Sitemap Auditor": {
+      "main": [
+        [
+          {
+            "node": "Extract GEO Score & Remediation Checklist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
