@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [B2B Email Deliverability & AI Search GEO Workflows](./workflows/b2b-deliverability-geo-audit/)
+
+Two MIT-licensed n8n workflows using built-in HTTP Request nodes: (1) an outreach guard that audits MX, SPF, DMARC, DKIM, and challenge-response anti-spam gateways (Mailinblack, Proofpoint, Mimecast, Sophos) before sending; (2) a weekly AI Search / GEO monitor for `llms.txt`, 11 AI crawlers in `robots.txt`, and XML sitemaps. Includes [real CLI/API JSON outputs](./workflows/b2b-deliverability-geo-audit/DEMO.md).
+
+**Key Features**: Built-in n8n HTTP Request & Code nodes only, `$env.APIFY_TOKEN` secret hygiene, challenge-response gateway filtering, weekly GEO score regression alerting.
+
+**Tech Stack**: n8n built-in nodes + [Apify API](https://apify.com) (free tier available; pay-per-event pricing for larger batches). MIT-licensed upstream repository at [yannabadie/apify-b2b-deliverability-geo-workflows](https://github.com/yannabadie/apify-b2b-deliverability-geo-workflows).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
