@@ -3,8 +3,8 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Daily OpenAlex Funded Research Papers & Grant Alerts ($4/1k)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Defaults poll the official zero-key **OpenAlex API** for newly published, grant-funded research (`hasGrantsOnly: true`, `onlyNew: true`) at `$0.004/work` (zero proxies, zero API key — vs `$500-$2,000+/mo` Dimensions / Scopus / Cortellis subscriptions).\n3. Optional: customize `query` (e.g. `CRISPR`, `GLP-1`, `AI agents`, `solid-state battery`), `countryCode` (e.g. `US`, `NO`, `GB`, `DE`, or blank for global), `daysBack`, `openAccessOnly`, or `sortBy`.\n4. Enable **Slack: High-Impact Grant Breakthroughs**, **Slack: R&D Funded Papers Feed**, and/or **Append to Google Sheets**.\n\nActor: [OpenAlex Research Papers, Grants & Authors API](https://apify.com/vimplement/openalex-research-grants-authors-api) · Free lookup: [vimplement-tools.pages.dev/research-grants-lookup](https://vimplement-tools.pages.dev/research-grants-lookup/)",
-        "height": 290,
+        "content": "## Daily OpenAlex Funded Research Papers & Grant Alerts (Zero-Auth Free API)\n**Setup (10 seconds, no API key required):**\n1. Click **Test workflow** immediately — calls the live public OpenAlex API (`https://api.openalex.org/works` with `awards.id:!null`) directly with zero signup or proxy setup.\n2. Open **Config (Query & Webhooks)** to customize `query` (e.g. `CRISPR`, `GLP-1`, `AI agents`, `solid-state battery`), `countryCode` (`US`, `NO`, `GB`, `DE`, or blank for global), `daysBack`, `openAccessOnly`, or `sortBy`.\n3. Enable **Slack: High-Impact Grant Alerts**, **Slack: R&D Funded Papers Feed**, and/or **Append to Google Sheets**.\n\nFree browser checker: [vimplement-tools.pages.dev/research-grants-lookup](https://vimplement-tools.pages.dev/research-grants-lookup/) · 22 live paid APIs: [apify.com/vimplement](https://apify.com/vimplement) · Custom 48h pipeline setup (`$299`): [vimplement-tools.pages.dev/dfy-setup](https://vimplement-tools.pages.dev/dfy-setup/)",
+        "height": 270,
         "width": 760,
         "color": 5
       },
@@ -35,50 +35,67 @@
       "parameters": {
         "assignments": {
           "assignments": [
-            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
             { "id": "qry", "name": "query", "value": "CRISPR", "type": "string" },
             { "id": "cc", "name": "countryCode", "value": "US", "type": "string" },
             { "id": "days", "name": "daysBack", "value": 30, "type": "number" },
             { "id": "oa", "name": "openAccessOnly", "value": false, "type": "boolean" },
             { "id": "sort", "name": "sortBy", "value": "publication_date:desc", "type": "string" },
-            { "id": "maxw", "name": "maxWorks", "value": 50, "type": "number" },
+            { "id": "maxw", "name": "maxWorks", "value": 25, "type": "number" },
             { "id": "slk-hi", "name": "slackHighImpactWebhookUrl", "value": "YOUR_SLACK_HIGH_IMPACT_WEBHOOK_URL", "type": "string" },
             { "id": "slk-rd", "name": "slackRdWebhookUrl", "value": "YOUR_SLACK_RD_WEBHOOK_URL", "type": "string" }
           ]
         }
       },
       "id": "set-config",
-      "name": "Config (Set Apify Token)",
+      "name": "Config (Query & Webhooks)",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [440, 400]
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "https://api.apify.com/v2/acts/vimplement~openalex-research-grants-authors-api/run-sync-get-dataset-items",
+        "method": "GET",
+        "url": "https://api.openalex.org/works",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "filter",
+              "value": "={{ ['awards.id:!null', 'from_publication_date:' + new Date(Date.now() - (Number($json.daysBack) || 30) * 86400000).toISOString().slice(0, 10), String($json.countryCode || '').trim() ? 'authorships.countries:' + String($json.countryCode).trim().toUpperCase() : '', $json.openAccessOnly === true ? 'open_access.is_oa:true' : ''].filter(Boolean).join(',') }}"
+            },
+            {
+              "name": "search",
+              "value": "={{ String($json.query || '').trim() }}"
+            },
+            {
+              "name": "sort",
+              "value": "={{ String($json.sortBy || 'publication_date:desc').trim() }}"
+            },
+            {
+              "name": "per-page",
+              "value": "={{ Math.min(Number($json.maxWorks) || 25, 200) }}"
+            }
+          ]
+        },
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
-              "name": "Authorization",
-              "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}"
+              "name": "User-Agent",
+              "value": "vimplement-n8n-workflow/1.0"
             }
           ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: String($json.query || '').trim(), hasGrantsOnly: true, countryCode: String($json.countryCode || '').trim().toUpperCase(), daysBack: Number($json.daysBack) || 30, openAccessOnly: $json.openAccessOnly === true, sortBy: String($json.sortBy || 'publication_date:desc').trim(), maxWorks: Number($json.maxWorks) || 50, onlyNew: true }) }}"
+        }
       },
       "id": "openalex-fetch",
-      "name": "Fetch New OpenAlex Funded Research ($4/1k)",
+      "name": "Fetch Live OpenAlex Funded Research (Free API)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [700, 400]
     },
     {
       "parameters": {
-        "jsCode": "const MAJOR_FUNDERS = /(national institutes of health|nih|national science foundation|nsf|european research council|erc|wellcome|darpa|howard hughes|research council of norway)/i;\nreturn items\n  .filter(i => i.json && (i.json.title || i.json.openAlexId || i.json.id))\n  .map(i => {\n    const w = i.json;\n    const title = String(w.title || w.display_name || w.openAlexId || 'Untitled Work').trim();\n    const openAlexId = String(w.openAlexId || w.id || '').replace(/^https?:\\/\\/openalex\\.org\\//i, '');\n    const pubDate = String(w.publicationDate || w.publication_date || '');\n    const citedByCount = Number(w.citedByCount ?? w.cited_by_count ?? 0) || 0;\n    const isOa = w.isOa === true || w.open_access?.is_oa === true || Boolean(w.oaPdfUrl);\n    const oaPdfUrl = String(w.oaPdfUrl || w.best_oa_location?.pdf_url || '');\n    const doi = String(w.doi || w.landingUrl || '');\n    const venue = String(w.venue || w.primary_location?.source?.display_name || '');\n    const rawGrants = Array.isArray(w.grants) ? w.grants : (Array.isArray(w.awards) ? w.awards : []);\n    const grantLabels = rawGrants.map(g => {\n      const f = String(g.funder_display_name || g.funderName || g.funder || '').trim();\n      const aid = String(g.award_id || g.funder_award_id || g.awardId || '').trim();\n      return aid ? `${f} (${aid})` : f;\n    }).filter(Boolean);\n    const funders = Array.isArray(w.funders) && w.funders.length\n      ? w.funders.map(f => typeof f === 'string' ? f : (f.display_name || '')).filter(Boolean)\n      : [...new Set(rawGrants.map(g => String(g.funder_display_name || g.funderName || '').trim()).filter(Boolean))];\n    const corrAuthors = Array.isArray(w.correspondingAuthors)\n      ? w.correspondingAuthors.map(a => typeof a === 'string' ? a : (a.name || '')).filter(Boolean)\n      : [];\n    const institutions = Array.isArray(w.institutions)\n      ? w.institutions.map(x => typeof x === 'string' ? x : (x.display_name || x.name || '')).filter(Boolean)\n      : [];\n    const countries = Array.isArray(w.countries) ? w.countries.filter(Boolean) : [];\n    const abstractSnippet = String(w.abstractSnippet || w.abstract || '').slice(0, 280);\n    const isHighImpact = citedByCount >= 10 || grantLabels.length >= 2 || funders.some(f => MAJOR_FUNDERS.test(f));\n    const alertTier = isHighImpact ? 'high_impact' : 'standard';\n    const tag = isHighImpact ? 'HIGH-IMPACT GRANT' : 'FUNDED RESEARCH';\n    const slackText = [\n      `*[OpenAlex · ${tag}${isOa ? ' · OA PDF' : ''}]* *${title}*`,\n      `Published: *${pubDate || '-'}* | Citations: *${citedByCount}*${venue ? ` | Venue: ${venue}` : ''}${countries.length ? ` | Countries: ${countries.slice(0, 4).join(', ')}` : ''}`,\n      grantLabels.length ? `Grants: ${grantLabels.slice(0, 4).join(' ; ')}` : '',\n      corrAuthors.length ? `Corresponding: *${corrAuthors.slice(0, 3).join(', ')}*` : '',\n      institutions.length ? `Institutions: ${institutions.slice(0, 3).join(' · ')}` : '',\n      abstractSnippet ? abstractSnippet : '',\n      [doi ? `DOI: ${doi}` : '', oaPdfUrl ? `PDF: ${oaPdfUrl}` : ''].filter(Boolean).join(' | ')\n    ].filter(Boolean).join('\\n');\n    return {\n      json: {\n        alertTier,\n        openAlexId,\n        title,\n        publicationDate: pubDate,\n        citedByCount,\n        isOa,\n        venue,\n        correspondingAuthors: corrAuthors.join('; '),\n        institutions: institutions.slice(0, 5).join('; '),\n        countries: countries.join('; '),\n        funders: funders.slice(0, 6).join('; '),\n        grants: grantLabels.slice(0, 6).join('; '),\n        doi,\n        oaPdfUrl,\n        abstractSnippet,\n        slackText\n      }\n    };\n  });"
+        "jsCode": "const MAJOR_FUNDERS = /(national institutes of health|nih|national science foundation|nsf|european research council|erc|wellcome|darpa|howard hughes|research council of norway)/i;\nconst rebuildAbstract = inv => {\n  if (!inv || typeof inv !== 'object') return '';\n  const words = [];\n  for (const [word, positions] of Object.entries(inv)) {\n    if (Array.isArray(positions)) for (const p of positions) if (p < 50) words[p] = word;\n  }\n  return words.filter(Boolean).join(' ').slice(0, 280);\n};\nconst works = items.flatMap(i => Array.isArray(i.json?.results) ? i.json.results : (i.json ? [i.json] : []));\nreturn works\n  .filter(w => w && (w.title || w.display_name || w.id))\n  .map(w => {\n    const title = String(w.title || w.display_name || w.id || 'Untitled Work').trim();\n    const openAlexId = String(w.id || '').replace(/^https?:\\/\\/openalex\\.org\\//i, '');\n    const pubDate = String(w.publication_date || '');\n    const citedByCount = Number(w.cited_by_count ?? 0) || 0;\n    const oaPdfUrl = String(w.best_oa_location?.pdf_url || w.open_access?.oa_url || '');\n    const isOa = w.open_access?.is_oa === true || Boolean(oaPdfUrl);\n    const doi = String(w.doi || w.primary_location?.landing_page_url || '');\n    const venue = String(w.primary_location?.source?.display_name || '');\n    const rawAwards = Array.isArray(w.awards) ? w.awards : [];\n    const grantLabels = rawAwards.map(g => {\n      const f = String(g.funder_display_name || g.display_name || '').trim();\n      const aid = String(g.funder_award_id || '').trim();\n      return aid ? `${f} (${aid})` : f;\n    }).filter(Boolean);\n    const funders = [...new Set([\n      ...(Array.isArray(w.funders) ? w.funders.map(f => f.display_name || '') : []),\n      ...rawAwards.map(g => g.funder_display_name || '')\n    ].map(s => String(s).trim()).filter(Boolean))];\n    const authorships = Array.isArray(w.authorships) ? w.authorships : [];\n    const corrList = authorships.filter(a => a.is_corresponding);\n    const corrAuthors = [...new Set((corrList.length ? corrList : authorships.slice(0, 3)).map(a => a.author?.display_name || a.raw_author_name || '').filter(Boolean))];\n    const institutions = [...new Set(authorships.flatMap(a => (a.institutions || []).map(x => x.display_name || '')).filter(Boolean))];\n    const countries = [...new Set(authorships.flatMap(a => Array.isArray(a.countries) ? a.countries : []).filter(Boolean))];\n    const abstractSnippet = rebuildAbstract(w.abstract_inverted_index);\n    const isHighImpact = citedByCount >= 10 || grantLabels.length >= 2 || funders.some(f => MAJOR_FUNDERS.test(f));\n    const alertTier = isHighImpact ? 'high_impact' : 'standard';\n    const tag = isHighImpact ? 'HIGH-IMPACT GRANT' : 'FUNDED RESEARCH';\n    const slackText = [\n      `*[OpenAlex · ${tag}${isOa ? ' · OA PDF' : ''}]* *${title}*`,\n      `Published: *${pubDate || '-'}* | Citations: *${citedByCount}*${venue ? ` | Venue: ${venue}` : ''}${countries.length ? ` | Countries: ${countries.slice(0, 4).join(', ')}` : ''}`,\n      grantLabels.length ? `Grants: ${grantLabels.slice(0, 4).join(' ; ')}` : '',\n      corrAuthors.length ? `Corresponding: *${corrAuthors.slice(0, 3).join(', ')}*` : '',\n      institutions.length ? `Institutions: ${institutions.slice(0, 3).join(' · ')}` : '',\n      abstractSnippet,\n      [doi ? `DOI: ${doi}` : '', oaPdfUrl ? `PDF: ${oaPdfUrl}` : ''].filter(Boolean).join(' | ')\n    ].filter(Boolean).join('\\n');\n    return {\n      json: {\n        alertTier,\n        openAlexId,\n        title,\n        publicationDate: pubDate,\n        citedByCount,\n        isOa,\n        venue,\n        correspondingAuthors: corrAuthors.join('; '),\n        institutions: institutions.slice(0, 5).join('; '),\n        countries: countries.join('; '),\n        funders: funders.slice(0, 6).join('; '),\n        grants: grantLabels.slice(0, 6).join('; '),\n        doi,\n        oaPdfUrl,\n        abstractSnippet,\n        slackText\n      }\n    };\n  });"
       },
       "id": "format-route",
       "name": "Format & Route Funded Research",
@@ -127,7 +144,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Config (Set Apify Token)').first().json.slackHighImpactWebhookUrl }}",
+        "url": "={{ $('Config (Query & Webhooks)').first().json.slackHighImpactWebhookUrl }}",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
@@ -142,7 +159,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Config (Set Apify Token)').first().json.slackRdWebhookUrl }}",
+        "url": "={{ $('Config (Query & Webhooks)').first().json.slackRdWebhookUrl }}",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
@@ -182,12 +199,12 @@
   ],
   "connections": {
     "Daily Schedule": {
-      "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]]
+      "main": [[{ "node": "Config (Query & Webhooks)", "type": "main", "index": 0 }]]
     },
-    "Config (Set Apify Token)": {
-      "main": [[{ "node": "Fetch New OpenAlex Funded Research ($4/1k)", "type": "main", "index": 0 }]]
+    "Config (Query & Webhooks)": {
+      "main": [[{ "node": "Fetch Live OpenAlex Funded Research (Free API)", "type": "main", "index": 0 }]]
     },
-    "Fetch New OpenAlex Funded Research ($4/1k)": {
+    "Fetch Live OpenAlex Funded Research (Free API)": {
       "main": [[{ "node": "Format & Route Funded Research", "type": "main", "index": 0 }]]
     },
     "Format & Route Funded Research": {

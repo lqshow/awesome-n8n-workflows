@@ -1,0 +1,284 @@
+{
+  "name": "Daily OFAC Sanctions, Crypto Wallet Monitor & KYC Screening Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily OFAC Sanctions, Crypto Wallet Monitor & KYC/AML Screening (Zero-Auth Free API)\n**Setup (10 seconds, no API key required):**\n1. Click **Test workflow** immediately — calls the live zero-auth endpoint `https://vimplement-tools.pages.dev/api/ofac` backed by official US Treasury OFAC SDN data.\n2. **Branch A — Daily Monitor (default):** Open **Config (Query & Webhooks)** to filter by `query` (entity name or wallet), `program` (e.g. `CYBER2`, `DPRK3`, `SDGT`), `cryptoOnly` (`true` returns crypto-sanctioned entities with wallet lists), and `limit` (up to `25`).\n3. **Branch B — Real-Time Webhook KYC/AML Screening:** POST `{\"query\": \"Lazarus Group\"}` or `{\"wallet\": \"0x098B716B8Aaf21512996dC57EB0615e2383E2f96\"}` to `/ofac-kyc-screen` for instant name or exact crypto wallet verdicts.\n4. Enable **Slack: Urgent Crypto & KYC Alerts**, **Slack: Daily OFAC Compliance Feed**, and/or **Append to Google Sheets**.\n\nFree browser checker: [vimplement-tools.pages.dev/ofac-sanctions-checker](https://vimplement-tools.pages.dev/ofac-sanctions-checker/) · 22 live paid APIs: [apify.com/vimplement](https://apify.com/vimplement) · Custom 48h pipeline setup (`$299`): [vimplement-tools.pages.dev/dfy-setup](https://vimplement-tools.pages.dev/dfy-setup/)",
+        "height": 290,
+        "width": 780,
+        "color": 5
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 20]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "daily-trigger",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [180, 380]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "qry", "name": "query", "value": "", "type": "string" },
+            { "id": "prog", "name": "program", "value": "", "type": "string" },
+            { "id": "cryp", "name": "cryptoOnly", "value": true, "type": "boolean" },
+            { "id": "lim", "name": "limit", "value": 25, "type": "number" },
+            { "id": "slk-urg", "name": "slackUrgentWebhookUrl", "value": "YOUR_SLACK_COMPLIANCE_URGENT_WEBHOOK_URL", "type": "string" },
+            { "id": "slk-feed", "name": "slackFeedWebhookUrl", "value": "YOUR_SLACK_OFAC_FEED_WEBHOOK_URL", "type": "string" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Query & Webhooks)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [420, 380]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://vimplement-tools.pages.dev/api/ofac",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ String($json.query || '').trim() }}"
+            },
+            {
+              "name": "program",
+              "value": "={{ String($json.program || '').trim().toUpperCase() }}"
+            },
+            {
+              "name": "crypto",
+              "value": "={{ $json.cryptoOnly === true ? '1' : '0' }}"
+            },
+            {
+              "name": "limit",
+              "value": "={{ Math.min(Number($json.limit) || 25, 25) }}"
+            }
+          ]
+        }
+      },
+      "id": "ofac-monitor-fetch",
+      "name": "Fetch Live OFAC SDN & Crypto Designations (Free API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 380]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ofac-kyc-screen",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "kyc-webhook",
+      "name": "Webhook: KYC & Wallet Screen (Optional)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [420, 620]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://vimplement-tools.pages.dev/api/ofac",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ String($json.body?.wallet || $json.body?.query || $json.body?.name || '').trim() }}"
+            },
+            {
+              "name": "program",
+              "value": "={{ String($json.body?.program || '').trim().toUpperCase() }}"
+            },
+            {
+              "name": "limit",
+              "value": "={{ Math.min(Number($json.body?.limit) || 10, 25) }}"
+            }
+          ]
+        }
+      },
+      "id": "ofac-kyc-screen",
+      "name": "Screen Live OFAC Name or Crypto Wallet (Free API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 620]
+    },
+    {
+      "parameters": {
+        "jsCode": "const HIGH_RISK_PROGS = /(CYBER2|CYBER4|DPRK|RUSSIA-EO14024|SDGT)/i;\nconst out = [];\nfor (const item of items) {\n  const payload = item.json || {};\n  const inputQuery = String(payload.query || '').trim();\n  const entities = Array.isArray(payload.entities) ? payload.entities : (payload.entNum || payload.name ? [payload] : []);\n  if (!entities.length && inputQuery) {\n    out.push({\n      json: {\n        alertTier: 'clear',\n        matched: false,\n        inputQuery,\n        matchedWallet: '',\n        entNum: '',\n        name: '',\n        sdnType: '',\n        programs: '',\n        cryptoAddressCount: 0,\n        cryptoAddresses: '',\n        remarks: '',\n        ofacSearchUrl: '',\n        slackText: `*[OFAC · KYC CLEAR]* No OFAC SDN match for *${inputQuery}*`\n      }\n    });\n    continue;\n  }\n  for (const ent of entities) {\n    const entNum = String(ent.entNum || '');\n    const name = String(ent.name || '').trim();\n    const sdnType = String(ent.sdnType || 'entity');\n    const programs = Array.isArray(ent.programs) ? ent.programs.map(String) : [];\n    const cryptoList = Array.isArray(ent.cryptoAddresses) ? ent.cryptoAddresses : [];\n    const cryptoFormatted = cryptoList.map(c => `${c.currency}:${c.address}`);\n    const cryptoCount = Number(ent.cryptoAddressCount ?? cryptoList.length) || 0;\n    const matchedWallet = String(ent.matchedWallet || '');\n    const ofacSearchUrl = String(ent.ofacSearchUrl || (entNum ? `https://sanctionssearch.ofac.treas.gov/Details.aspx?id=${entNum}` : ''));\n    const remarks = String(ent.remarks || '').slice(0, 260);\n    const highRisk = Boolean(matchedWallet) || cryptoCount > 0 || programs.some(p => HIGH_RISK_PROGS.test(p));\n    const alertTier = highRisk ? 'urgent' : 'standard';\n    const tag = matchedWallet\n      ? 'EXACT WALLET SANCTIONS HIT'\n      : (inputQuery ? 'KYC SANCTIONS HIT' : (cryptoCount > 0 ? `OFAC CRYPTO DESIGNATION (${cryptoCount} wallets)` : 'OFAC SDN DESIGNATION'));\n    const slackText = [\n      `*[OFAC · ${tag}]* *${name || inputQuery || 'Unknown Entity'}*${entNum ? ` (OFAC #${entNum})` : ''}`,\n      inputQuery ? `Query: ${inputQuery}${matchedWallet ? ` | Matched Wallet: ${matchedWallet}` : ''} | Type: *${sdnType}*` : `Type: *${sdnType}*`,\n      programs.length ? `Programs: *${programs.join(', ')}*` : '',\n      cryptoFormatted.length ? `Wallets: ${cryptoFormatted.slice(0, 4).join(' ; ')}` : '',\n      remarks,\n      ofacSearchUrl ? `OFAC Record: ${ofacSearchUrl}` : ''\n    ].filter(Boolean).join('\\n');\n    out.push({\n      json: {\n        alertTier,\n        matched: true,\n        inputQuery,\n        matchedWallet,\n        entNum,\n        name,\n        sdnType,\n        programs: programs.join('; '),\n        cryptoAddressCount: cryptoCount,\n        cryptoAddresses: cryptoFormatted.slice(0, 8).join('; '),\n        remarks,\n        ofacSearchUrl,\n        slackText\n      }\n    });\n  }\n}\nreturn out;"
+      },
+      "id": "format-route",
+      "name": "Format & Classify OFAC Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 480]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.alertTier }}",
+                    "rightValue": "urgent",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Urgent Crypto / KYC Hit"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.alertTier }}",
+                    "rightValue": "standard",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Standard SDN Update"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "route-tier",
+      "name": "Route Urgent Crypto & KYC Hits",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [1240, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Query & Webhooks)').isExecuted ? $('Config (Query & Webhooks)').first().json.slackUrgentWebhookUrl : 'YOUR_SLACK_COMPLIANCE_URGENT_WEBHOOK_URL' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
+      },
+      "id": "slack-urgent",
+      "name": "Slack: Urgent Crypto & KYC Alerts (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1540, 200],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Query & Webhooks)').isExecuted ? $('Config (Query & Webhooks)').first().json.slackFeedWebhookUrl : 'YOUR_SLACK_OFAC_FEED_WEBHOOK_URL' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
+      },
+      "id": "slack-feed",
+      "name": "Slack: Daily OFAC Compliance Feed (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1540, 400],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "OFAC_Sanctions_Compliance_Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-append",
+      "name": "Append to Google Sheets (Enable)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1240, 620],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Daily Schedule": {
+      "main": [[{ "node": "Config (Query & Webhooks)", "type": "main", "index": 0 }]]
+    },
+    "Config (Query & Webhooks)": {
+      "main": [[{ "node": "Fetch Live OFAC SDN & Crypto Designations (Free API)", "type": "main", "index": 0 }]]
+    },
+    "Fetch Live OFAC SDN & Crypto Designations (Free API)": {
+      "main": [[{ "node": "Format & Classify OFAC Alert", "type": "main", "index": 0 }]]
+    },
+    "Webhook: KYC & Wallet Screen (Optional)": {
+      "main": [[{ "node": "Screen Live OFAC Name or Crypto Wallet (Free API)", "type": "main", "index": 0 }]]
+    },
+    "Screen Live OFAC Name or Crypto Wallet (Free API)": {
+      "main": [[{ "node": "Format & Classify OFAC Alert", "type": "main", "index": 0 }]]
+    },
+    "Format & Classify OFAC Alert": {
+      "main": [[
+        { "node": "Route Urgent Crypto & KYC Hits", "type": "main", "index": 0 },
+        { "node": "Append to Google Sheets (Enable)", "type": "main", "index": 0 }
+      ]]
+    },
+    "Route Urgent Crypto & KYC Hits": {
+      "main": [
+        [
+          { "node": "Slack: Urgent Crypto & KYC Alerts (Enable)", "type": "main", "index": 0 },
+          { "node": "Slack: Daily OFAC Compliance Feed (Enable)", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Slack: Daily OFAC Compliance Feed (Enable)", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  }
+}

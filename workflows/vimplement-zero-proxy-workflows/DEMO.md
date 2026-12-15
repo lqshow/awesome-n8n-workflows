@@ -1,6 +1,6 @@
 # Demo and Endpoint Verification
 
-Each workflow in this folder calls a zero-proxy Apify Actor via its synchronous dataset endpoint (`run-sync-get-dataset-items`) using standard built-in n8n `httpRequest` and `code` nodes. Below are reproducible `curl` requests and expected JSON payloads for four representative workflows.
+Templates 01-20 in this folder call zero-proxy Apify Actors via their synchronous dataset endpoint (`run-sync-get-dataset-items`), while templates 21 and 22 call live zero-auth public OpenAlex and OFAC endpoints directly using standard built-in n8n `httpRequest` and `code` nodes. Below are reproducible `curl` requests and expected JSON payloads for five representative workflows.
 
 You can also run live zero-signup browser lookups against the same public data feeds at [vimplement-tools.pages.dev](https://vimplement-tools.pages.dev).
 
@@ -90,29 +90,33 @@ Live browser checker: [vimplement-tools.pages.dev/federal-register](https://vimp
 ## 4. Workflow 21: OpenAlex Funded Research Papers and Grants (`21_openalex_funded_research_alerts.json`)
 
 Flow:
-`Schedule Trigger -> Config (Set Apify Token) -> HTTP Request (OpenAlex API) -> Code (Format & Route Funded Research) -> Slack R&D Alerts / Google Sheets`
+`Schedule Trigger -> Config (Query & Webhooks) -> HTTP Request (OpenAlex Public API) -> Code (Format & Route Funded Research) -> Switch (High-Impact Grant vs Standard R&D) -> Slack R&D Alerts / Google Sheets`
 
-Sample API call:
+Sample API call (zero auth, matches the workflow HTTP Request node):
 
 ```bash
-curl -sS -X POST "https://api.apify.com/v2/acts/vimplement~openalex-research-grants-authors-api/run-sync-get-dataset-items" \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer ${APIFY_TOKEN}" \
-  -d '{
-    "hasGrantsOnly": true,
-    "daysBack": 30,
-    "openAccessOnly": true,
-    "sortBy": "publication_date:desc",
-    "maxWorks": 10,
-    "onlyNew": false
-  }'
+curl -sS "https://api.openalex.org/works?filter=awards.id:!null,authorships.countries:US&search=CRISPR&sort=publication_date:desc&per-page=5" \
+  -H "User-Agent: vimplement-n8n-workflow/1.0"
 ```
 
 Live browser checker: [vimplement-tools.pages.dev/research-grants-lookup](https://vimplement-tools.pages.dev/research-grants-lookup/)
 
+## 5. Workflow 22: US Treasury OFAC Sanctions and Crypto Wallet Screening (`22_ofac_sanctions_crypto_kyc_alerts.json`)
+
+Flow:
+`Schedule Trigger or Webhook (/ofac-kyc-screen) -> HTTP Request (Live OFAC Endpoint) -> Code (Format & Classify OFAC Alert) -> Switch (Urgent Crypto / KYC Hit vs Standard SDN Update) -> Slack Compliance Alerts / Google Sheets`
+
+Sample API call (zero auth, exact crypto wallet check):
+
+```bash
+curl -sS "https://vimplement-tools.pages.dev/api/ofac?q=0x098B716B8Aaf21512996dC57EB0615e2383E2f96&limit=5"
+```
+
+Live browser checker: [vimplement-tools.pages.dev/ofac-sanctions-checker](https://vimplement-tools.pages.dev/ofac-sanctions-checker/)
+
 ## Local Validation Performed
 
-All 21 workflow files in this directory were verified offline for:
+All 22 workflow files in this directory were verified offline for:
 - Valid JSON syntax and n8n workflow structure (`name`, `nodes`, `connections`).
-- Built-in n8n nodes only (`manualTrigger`, `scheduleTrigger`, `set`, `httpRequest`, `code`, `switch`, `emailSend`, `googleSheets`, `stickyNote`).
+- Built-in n8n nodes only (`manualTrigger`, `scheduleTrigger`, `webhook`, `set`, `httpRequest`, `code`, `switch`, `emailSend`, `googleSheets`, `stickyNote`).
 - Zero hardcoded API tokens, credentials, or live webhook URLs (placeholders only in the Config node, with alert output nodes disabled by default).

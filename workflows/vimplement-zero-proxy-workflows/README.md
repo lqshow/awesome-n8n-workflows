@@ -1,8 +1,8 @@
-# vimplement Zero-Proxy Data and Alert Workflows (21 MIT Templates)
+# vimplement Zero-Proxy Data and Alert Workflows (22 MIT Templates)
 
-A collection of 21 importable n8n workflows built strictly with built-in n8n nodes (no community nodes required). Each workflow calls official government, regulatory, security, research, or B2B data APIs through zero-proxy Apify Actors and routes structured alerts to Slack, Discord, PagerDuty, email, or Google Sheets.
+A collection of 22 importable n8n workflows built strictly with built-in n8n nodes (no community nodes required). Templates 01-20 call official government, regulatory, security, or B2B data APIs through zero-proxy Apify Actors, and templates 21-22 call live zero-auth public OpenAlex and OFAC endpoints directly, routing structured alerts to Slack, Discord, PagerDuty, email, or Google Sheets.
 
-Browse the interactive template catalog and try 20 companion browser lookup tools with no signup at [vimplement-tools.pages.dev/n8n-templates](https://vimplement-tools.pages.dev/n8n-templates/).
+Browse the interactive template catalog and try 22 companion browser lookup tools with no signup at [vimplement-tools.pages.dev/n8n-templates](https://vimplement-tools.pages.dev/n8n-templates/).
 
 ## Included Workflows
 
@@ -28,7 +28,8 @@ Browse the interactive template catalog and try 20 companion browser lookup tool
 | 18 | [`18_fda_drug_shortages_approvals_alerts.json`](./18_fda_drug_shortages_approvals_alerts.json) | Schedule | Polls openFDA Drug Shortages and Drugs@FDA NDA/ANDA/BLA approvals with package NDCs and status changes. |
 | 19 | [`19_sec_form_8k_cyber_ma_alerts.json`](./19_sec_form_8k_cyber_ma_alerts.json) | Schedule | Routes SEC Form 8-K filings by item code: Item 1.05 cyber breaches, Item 5.02 CEO changes, and Item 1.01/2.01 M&A. |
 | 20 | [`20_cisa_kev_ransomware_cve_alerts.json`](./20_cisa_kev_ransomware_cve_alerts.json) | Schedule | Cross-checks US CISA KEV zero-days and NIST NVD CVE 2.0 entries, routing ransomware-confirmed CVEs to PagerDuty, urgent Slack, and email. |
-| 21 | [`21_openalex_funded_research_alerts.json`](./21_openalex_funded_research_alerts.json) | Schedule | Tracks OpenAlex funded research papers with NIH/NSF/ERC grant IDs, corresponding authors, DOIs, and Open Access PDF links. |
+| 21 | [`21_openalex_funded_research_alerts.json`](./21_openalex_funded_research_alerts.json) | Schedule | Calls live zero-auth `api.openalex.org/works` (`awards.id:!null`) to track funded papers, NIH/NSF/ERC grant IDs, corresponding authors, DOIs, and Open Access PDFs. |
+| 22 | [`22_ofac_sanctions_crypto_kyc_alerts.json`](./22_ofac_sanctions_crypto_kyc_alerts.json) | Schedule + Webhook | Calls live zero-auth `vimplement-tools.pages.dev/api/ofac` for daily US Treasury OFAC SDN/crypto wallet alerts and real-time webhook KYC/wallet screening. |
 
 ## Dependencies
 
@@ -36,6 +37,7 @@ Browse the interactive template catalog and try 20 companion browser lookup tool
 - **Built-in nodes only** (zero community nodes):
   - `n8n-nodes-base.manualTrigger`
   - `n8n-nodes-base.scheduleTrigger`
+  - `n8n-nodes-base.webhook`
   - `n8n-nodes-base.set`
   - `n8n-nodes-base.httpRequest`
   - `n8n-nodes-base.code`
@@ -43,23 +45,22 @@ Browse the interactive template catalog and try 20 companion browser lookup tool
   - `n8n-nodes-base.emailSend`
   - `n8n-nodes-base.googleSheets`
   - `n8n-nodes-base.stickyNote`
-- **External API account**: An [Apify](https://apify.com) API token is required. Apify provides a free monthly platform credit tier, and the Actors run on pay-per-event pricing (`$1` to `$8` per 1,000 results, with no monthly SaaS subscription).
+- **External API account**: Templates 01-20 use an [Apify](https://apify.com/vimplement) API token (free monthly platform credit tier plus pay-per-event pricing from `$1` to `$8` per 1,000 results). Templates 21 and 22 call live zero-auth public endpoints directly with no API key required.
 - **Optional alert destinations**: Slack incoming webhook URL, Discord webhook URL, PagerDuty Events v2 routing key, SMTP credential, or Google Sheets OAuth2 credential. Output nodes start disabled by default so you can enable only the channels you use.
 
 ## Setup Instructions
 
-1. In n8n, go to **Workflows -> Import from File** and select any of the 21 `.json` files in this folder.
-2. Open the **Config (Set Apify Token)** node at the start of the canvas.
-3. Replace `YOUR_APIFY_TOKEN` with your Apify personal API token (or change the field to an expression such as `={{ $env.APIFY_TOKEN }}` on self-hosted n8n).
-4. Adjust the query filters in the Config node (for example `itemCodes`, `daysBack`, `ransomwareOnly`, `agencies`, or `hasGrantsOnly`).
-5. Enable the Slack, Discord, PagerDuty, Email, or Google Sheets nodes you want to receive alerts, and replace their placeholder webhook URLs or credentials.
-6. Run **Test Workflow** once to inspect formatted items before activating the schedule trigger.
+1. In n8n, go to **Workflows -> Import from File** and select any of the 22 `.json` files in this folder.
+2. For templates 01-20, open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify personal API token (or `={{ $env.APIFY_TOKEN }}` on self-hosted n8n). Templates 21 and 22 work immediately without any API token.
+3. Adjust the query filters in the Config node (for example `itemCodes`, `daysBack`, `ransomwareOnly`, `agencies`, `countryCode`, or `cryptoOnly`).
+4. Enable the Slack, Discord, PagerDuty, Email, or Google Sheets nodes you want to receive alerts, and replace their placeholder webhook URLs or credentials.
+5. Run **Test Workflow** once to inspect formatted items before activating the schedule trigger.
 
-See [`DEMO.md`](./DEMO.md) for sample `curl` calls against the underlying Apify synchronous endpoints and the exact JSON payload structure processed by the workflow Code nodes.
+See [`DEMO.md`](./DEMO.md) for sample `curl` calls against the live endpoints and the exact JSON payload structure processed by the workflow Code nodes.
 
 ## License and Upstream Repository
 
-All 21 workflow templates and documentation are MIT licensed (see [`LICENSE`](./LICENSE)).
+All 22 workflow templates and documentation are MIT licensed (see [`LICENSE`](./LICENSE)).
 
 - Upstream toolkit repository (MCP server, `server.json`, and workflows): [bergvictor/vimplement-mcp-toolkit](https://github.com/bergvictor/vimplement-mcp-toolkit)
 - Live zero-signup browser checkers and workflow browser: [vimplement-tools.pages.dev/n8n-templates](https://vimplement-tools.pages.dev/n8n-templates/)
