@@ -1,0 +1,77 @@
+{
+  "name": "Daily Shopify Competitor Price & Discount Drop Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily Shopify Competitor Discount Monitor ($1/1k)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Edit `storeUrls` (comma-separated Shopify stores) and `minDiscountPct`.\n3. Connect Slack, Gmail, or Google Sheets after **Filter >= 15% Discounts**.\n\nActor: [Shopify Product, Price & Stock Scraper](https://apify.com/vimplement/shopify-store-product-catalog-monitor) (zero-proxy, failed stores are free).",
+        "height": 200,
+        "width": 580,
+        "color": 4
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 40]
+    },
+    {
+      "parameters": { "rule": { "interval": [{ "field": "days", "daysInterval": 1 }] } },
+      "id": "daily-trigger",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 320]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "stores", "name": "storeUrls", "value": "https://www.allbirds.com,https://www.tentree.com", "type": "string" },
+            { "id": "disc", "name": "minDiscountPct", "value": 15, "type": "number" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [420, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~shopify-store-product-catalog-monitor/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ storeUrls: $json.storeUrls.split(',').map(s => s.trim()).filter(Boolean), maxProductsPerStore: 50, inStockOnly: true, onSaleOnly: true }) }}"
+      },
+      "id": "shopify-scrape",
+      "name": "Scrape On-Sale Shopify Products ($1/1k)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const minD = $('Config (Set Apify Token)').first().json.minDiscountPct || 15;\nreturn items.filter(i => (i.json.discountPct || 0) >= minD);"
+      },
+      "id": "filter-discounts",
+      "name": "Filter >= 15% Discounts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [940, 320]
+    }
+  ],
+  "connections": {
+    "Daily Schedule": { "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]] },
+    "Config (Set Apify Token)": { "main": [[{ "node": "Scrape On-Sale Shopify Products ($1/1k)", "type": "main", "index": 0 }]] },
+    "Scrape On-Sale Shopify Products ($1/1k)": { "main": [[{ "node": "Filter >= 15% Discounts", "type": "main", "index": 0 }]] }
+  }
+}

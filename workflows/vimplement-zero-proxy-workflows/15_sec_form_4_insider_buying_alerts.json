@@ -1,0 +1,180 @@
+{
+  "name": "Daily SEC Form 4 C-Suite Insider Buying Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily SEC Form 4 C-Suite Insider Buying Alerts ($6/1k)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Defaults poll official SEC EDGAR Form 4 XML filings for **C-Suite open-market purchases (`transactionCodes: [\"P\"]`, `officersOnly: true`, `minTotalValueUsd: 50000`, `onlyNew: true`)** ($0.006/trade, zero proxies, zero API key — vs `$49-$299/mo` SEC-API.io / Quiver Quant / OpenInsider).\n3. Optional: set `tickers` (comma-separated, e.g. `NVDA,AAPL,PLTR` or leave blank for all US public issuers), `daysBack` (default `7`), and `minTotalValueUsd`.\n4. Enable any alert channel you want: **Send Alert to Slack Webhook**, **Send Alert to Discord Webhook**, **Send Whale-Buy Email** (attach SMTP credential), and/or **Append to Google Sheets**.\n\nActor: [SEC Form 4 Insider Trading API](https://apify.com/vimplement/sec-form-4-insider-trading-api) · Free lookup: [vimplement-tools.pages.dev/sec-insider-trades](https://vimplement-tools.pages.dev/sec-insider-trades/)",
+        "height": 260,
+        "width": 700,
+        "color": 5
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 20]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "daily-trigger",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 360]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "tkr", "name": "tickers", "value": "", "type": "string" },
+            { "id": "codes", "name": "transactionCodes", "value": "P", "type": "string" },
+            { "id": "off", "name": "officersOnly", "value": true, "type": "boolean" },
+            { "id": "min", "name": "minTotalValueUsd", "value": 50000, "type": "number" },
+            { "id": "days", "name": "daysBack", "value": 7, "type": "number" },
+            { "id": "maxr", "name": "maxTransactions", "value": 25, "type": "number" },
+            { "id": "slack", "name": "slackWebhookUrl", "value": "YOUR_SLACK_WEBHOOK_URL", "type": "string" },
+            { "id": "discord", "name": "discordWebhookUrl", "value": "YOUR_DISCORD_WEBHOOK_URL", "type": "string" },
+            { "id": "email", "name": "alertEmail", "value": "YOUR_ALERT_EMAIL", "type": "string" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 360]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~sec-form-4-insider-trading-api/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ...($json.tickers ? { tickers: $json.tickers.split(',').map(s => s.trim().toUpperCase()).filter(Boolean) } : {}), transactionCodes: ($json.transactionCodes || 'P').split(',').map(s => s.trim().toUpperCase()).filter(Boolean), officersOnly: $json.officersOnly !== false, minTotalValueUsd: $json.minTotalValueUsd, daysBack: $json.daysBack, onlyNew: true, maxTransactions: $json.maxTransactions }) }}"
+      },
+      "id": "sec4-fetch",
+      "name": "Fetch New SEC Form 4 Insider Buys ($6/1k)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 360]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fmtUsd = v => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? '$' + Math.round(Number(v)).toLocaleString('en-US') : 'N/A';\nconst fmtPrice = v => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A';\nreturn items\n  .filter(i => i.json && (i.json.issuerTradingSymbol || i.json.ticker || i.json.issuerName || i.json.companyName))\n  .map(i => {\n    const t = i.json;\n    const ticker = String(t.issuerTradingSymbol || t.ticker || 'N/A').toUpperCase();\n    const companyName = t.issuerName || t.companyName || 'Unknown Issuer';\n    const insiderName = t.rptOwnerName || t.insiderName || 'Unknown Insider';\n    const officerTitle = t.insiderTitle || t.officerTitle || (t.isOfficer ? 'Officer' : (t.isDirector ? 'Director' : 'Insider'));\n    const code = String(t.transactionCode || 'P').toUpperCase();\n    const shares = Number.isFinite(Number(t.shares)) ? Number(t.shares) : null;\n    const pricePerShare = Number.isFinite(Number(t.pricePerShareUsd ?? t.pricePerShare)) ? Number(t.pricePerShareUsd ?? t.pricePerShare) : null;\n    const totalValueUsd = Number.isFinite(Number(t.totalValueUsd))\n      ? Number(t.totalValueUsd)\n      : (shares !== null && pricePerShare !== null ? Math.round(shares * pricePerShare * 100) / 100 : null);\n    const sharesOwnedAfter = Number.isFinite(Number(t.sharesOwnedAfter)) ? Number(t.sharesOwnedAfter) : null;\n    const transactionDate = t.transactionDate || t.filingDate || '';\n    const secFilingUrl = t.secFilingUrl || t.secUrl || t.url || '';\n    const action = code === 'P' ? 'OPEN-MARKET BUY' : (code === 'S' ? 'OPEN-MARKET SELL' : `CODE ${code}`);\n    const sharesLabel = shares !== null ? Math.round(shares).toLocaleString('en-US') : '-';\n    const afterLabel = sharesOwnedAfter !== null ? Math.round(sharesOwnedAfter).toLocaleString('en-US') : '-';\n    const slackText = [\n      `*[SEC Form 4 · ${ticker} · ${action}]* *${fmtUsd(totalValueUsd)}*`,\n      `Company: *${companyName}* | Insider: *${insiderName}* (${officerTitle})`,\n      `Trade: *${sharesLabel} shares* @ *${fmtPrice(pricePerShare)}* on *${transactionDate || '-'}* | Post-Trade Holdings: ${afterLabel}`,\n      secFilingUrl ? `SEC Filing: ${secFilingUrl}` : ''\n    ].filter(Boolean).join('\\n');\n    const discordContent = [\n      `**[SEC Form 4 · ${ticker} · ${action}] ${fmtUsd(totalValueUsd)}**`,\n      `Company: **${companyName}** | Insider: **${insiderName}** (${officerTitle})`,\n      `Trade: **${sharesLabel} shares** @ **${fmtPrice(pricePerShare)}** on **${transactionDate || '-'}** | Holdings After: ${afterLabel}`,\n      secFilingUrl ? `SEC Filing: ${secFilingUrl}` : ''\n    ].filter(Boolean).join('\\n');\n    const emailSubject = `[Form 4 ${action}] ${ticker} — ${insiderName} (${officerTitle}) ${fmtUsd(totalValueUsd)}`;\n    const emailBody = [\n      `SEC Form 4 Insider Whale Alert`,\n      `Ticker: ${ticker} (${companyName})`,\n      `Insider: ${insiderName} — ${officerTitle}`,\n      `Transaction: ${action} (${code}) on ${transactionDate || '-'}`,\n      `Shares: ${sharesLabel} @ ${fmtPrice(pricePerShare)} = ${fmtUsd(totalValueUsd)}`,\n      `Shares Owned After: ${afterLabel}`,\n      secFilingUrl ? `SEC Filing: ${secFilingUrl}` : ''\n    ].filter(Boolean).join('\\n');\n    return {\n      json: {\n        ticker,\n        companyName,\n        insiderName,\n        officerTitle,\n        transactionCode: code,\n        shares,\n        pricePerShare,\n        totalValueUsd,\n        sharesOwnedAfter,\n        transactionDate,\n        secFilingUrl,\n        slackText,\n        discordContent,\n        emailSubject,\n        emailBody\n      }\n    };\n  });"
+      },
+      "id": "format-alerts",
+      "name": "Format Whale-Buy Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 360]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Set Apify Token)').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
+      },
+      "id": "slack-alert",
+      "name": "Send Alert to Slack Webhook (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1260, 140],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Set Apify Token)').first().json.discordWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.discordContent }) }}"
+      },
+      "id": "discord-alert",
+      "name": "Send Alert to Discord Webhook (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1260, 300],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "fromEmail": "alerts@yourdomain.com",
+        "toEmail": "={{ $('Config (Set Apify Token)').first().json.alertEmail }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.emailBody }}"
+      },
+      "id": "email-alert",
+      "name": "Send Whale-Buy Email (Enable)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1260, 460],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "SEC_Form_4_Insider_Buys",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-append",
+      "name": "Append to Google Sheets (Enable)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1260, 620],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Daily Schedule": {
+      "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]]
+    },
+    "Config (Set Apify Token)": {
+      "main": [[{ "node": "Fetch New SEC Form 4 Insider Buys ($6/1k)", "type": "main", "index": 0 }]]
+    },
+    "Fetch New SEC Form 4 Insider Buys ($6/1k)": {
+      "main": [[{ "node": "Format Whale-Buy Alert", "type": "main", "index": 0 }]]
+    },
+    "Format Whale-Buy Alert": {
+      "main": [[
+        { "node": "Send Alert to Slack Webhook (Enable)", "type": "main", "index": 0 },
+        { "node": "Send Alert to Discord Webhook (Enable)", "type": "main", "index": 0 },
+        { "node": "Send Whale-Buy Email (Enable)", "type": "main", "index": 0 },
+        { "node": "Append to Google Sheets (Enable)", "type": "main", "index": 0 }
+      ]]
+    }
+  }
+}

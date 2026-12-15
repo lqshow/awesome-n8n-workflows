@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [vimplement Zero-Proxy Data and Alert Workflows](./workflows/vimplement-zero-proxy-workflows/)
+
+Twenty-two MIT-licensed n8n workflows covering CISA KEV and NVD CVE SecOps alerts, US Treasury OFAC sanctions and crypto wallet screening, SEC Form 8-K/13F/4/D filings, US Federal Register rules, openFDA drug shortages and recalls, SAM.gov and EU TED tenders, OpenAlex funded research, RAG ingestion, and B2B verification. Includes [sample API curl commands and schema notes](./workflows/vimplement-zero-proxy-workflows/DEMO.md) and a [browser template guide](https://vimplement-tools.pages.dev/n8n-templates/).
+
+**Key Features**: Built-in n8n nodes only, zero hardcoded credentials, output channels disabled by default for safe import, delta deduplication (`onlyNew`), Switch-based alert routing, zero-auth live endpoints on templates 21 and 22
+
+**Tech Stack**: n8n built-in nodes + [Apify](https://apify.com/vimplement) synchronous API endpoints (templates 01-20) + live zero-auth OpenAlex and OFAC endpoints (templates 21-22) + Slack/Discord/PagerDuty/Email/Google Sheets. An Apify API token is required for templates 01-20 (free monthly credit tier plus pay-per-event pricing); templates 21 and 22 run without any API key. MIT-licensed upstream toolkit at [bergvictor/vimplement-mcp-toolkit](https://github.com/bergvictor/vimplement-mcp-toolkit).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:

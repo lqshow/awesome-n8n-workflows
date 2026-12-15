@@ -1,0 +1,146 @@
+{
+  "name": "Daily ClinicalTrials.gov Recruiting Biotech & PI Contact Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily ClinicalTrials.gov Recruiting Biotech & PI Contact Alerts ($4/1k)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Edit `condition` (e.g. `oncology`, `obesity`, `Alzheimer`), optional `intervention` (e.g. `GLP-1`, `mRNA`), `sponsor`, `location`, and `phases` (default `PHASE2,PHASE3`).\n3. `onlyNew: true`, `industrySponsorsOnly: true`, and `requireContactEmail: true` return only newly posted recruiting industry studies with direct researcher/coordinator emails each morning ($0.004/study, zero proxies, zero API key).\n4. Enable **Send Alert to Slack Webhook** (paste `slackWebhookUrl` in Config) and/or **Append to Google Sheets** (attach your Google Sheets credential).\n\nActor: [ClinicalTrials.gov Studies & Contacts API](https://apify.com/vimplement/clinicaltrials-gov-studies-contacts-api) · Free checker: [vimplement-tools.pages.dev/clinical-trials-finder](https://vimplement-tools.pages.dev/clinical-trials-finder/)",
+        "height": 240,
+        "width": 680,
+        "color": 5
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 20]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "daily-trigger",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 340]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "cond", "name": "condition", "value": "oncology", "type": "string" },
+            { "id": "intr", "name": "intervention", "value": "", "type": "string" },
+            { "id": "spon", "name": "sponsor", "value": "", "type": "string" },
+            { "id": "loc", "name": "location", "value": "United States", "type": "string" },
+            { "id": "ph", "name": "phases", "value": "PHASE2,PHASE3", "type": "string" },
+            { "id": "maxr", "name": "maxResults", "value": 50, "type": "number" },
+            { "id": "slack", "name": "slackWebhookUrl", "value": "YOUR_SLACK_WEBHOOK_URL", "type": "string" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~clinicaltrials-gov-studies-contacts-api/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ...($json.condition ? { condition: $json.condition.trim() } : {}), ...($json.intervention ? { intervention: $json.intervention.trim() } : {}), ...($json.sponsor ? { sponsor: $json.sponsor.trim() } : {}), ...($json.location ? { location: $json.location.trim() } : {}), statuses: ['RECRUITING'], ...($json.phases ? { phases: $json.phases.split(',').map(s => s.trim().toUpperCase()).filter(Boolean) } : {}), industrySponsorsOnly: true, requireContactEmail: true, onlyNew: true, maxResults: $json.maxResults }) }}"
+      },
+      "id": "trials-fetch",
+      "name": "Fetch New Recruiting Biotech Trials ($4/1k)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 340]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items\n  .filter(i => i.json && i.json.nctId)\n  .map(i => {\n    const t = i.json;\n    const phases = Array.isArray(t.phases) ? t.phases.join(', ') : (t.phase || 'N/A');\n    const conditions = Array.isArray(t.conditions) ? t.conditions.slice(0, 3).join('; ') : (t.condition || '');\n    const interventions = Array.isArray(t.interventions) ? t.interventions.slice(0, 3).map(x => typeof x === 'string' ? x : x.name || '').filter(Boolean).join('; ') : '';\n    const countries = Array.isArray(t.countries) ? t.countries.slice(0, 4).join(', ') : '';\n    const title = t.title || t.briefTitle || t.nctId;\n    const sponsor = t.sponsor || t.leadSponsor || 'Unknown';\n    const piName = t.piName || t.principalInvestigator || '';\n    const contactName = t.contactName || '';\n    const contactEmail = t.contactEmail || '';\n    const contactPhone = t.contactPhone || '';\n    const trialUrl = t.trialUrl || t.url || `https://clinicaltrials.gov/study/${t.nctId}`;\n    const contactParts = [contactName, contactEmail, contactPhone].filter(Boolean).join(' | ');\n    const slackText = [\n      `*${t.nctId}* (${phases || 'N/A'}) — *${title}*`,\n      `Sponsor: *${sponsor}* (${t.sponsorClass || 'INDUSTRY'}) | Enrollment: ${t.enrollment ?? '-'} | Sites: ${t.siteCount ?? '-'}`,\n      conditions ? `Conditions: ${conditions}` : null,\n      interventions ? `Interventions: ${interventions}` : null,\n      piName ? `PI: ${piName}` : null,\n      contactParts ? `Contact: ${contactParts}` : null,\n      `ClinicalTrials.gov: ${trialUrl}`\n    ].filter(Boolean).join('\\n');\n    return {\n      json: {\n        nctId: t.nctId,\n        title,\n        status: t.status || 'RECRUITING',\n        phases,\n        enrollment: t.enrollment ?? null,\n        sponsor,\n        sponsorClass: t.sponsorClass || '',\n        conditions,\n        interventions,\n        piName,\n        contactName,\n        contactEmail,\n        contactPhone,\n        siteCount: t.siteCount ?? null,\n        countries,\n        lastUpdated: t.lastUpdated || '',\n        trialUrl,\n        slackText\n      }\n    };\n  });"
+      },
+      "id": "format-alerts",
+      "name": "Format Biotech Trial Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Set Apify Token)').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
+      },
+      "id": "slack-alert",
+      "name": "Send Alert to Slack Webhook (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1240, 240],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "ClinicalTrials_Biotech_Alerts",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-append",
+      "name": "Append to Google Sheets (Enable)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1240, 440],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Daily Schedule": {
+      "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]]
+    },
+    "Config (Set Apify Token)": {
+      "main": [[{ "node": "Fetch New Recruiting Biotech Trials ($4/1k)", "type": "main", "index": 0 }]]
+    },
+    "Fetch New Recruiting Biotech Trials ($4/1k)": {
+      "main": [[{ "node": "Format Biotech Trial Alert", "type": "main", "index": 0 }]]
+    },
+    "Format Biotech Trial Alert": {
+      "main": [[
+        { "node": "Send Alert to Slack Webhook (Enable)", "type": "main", "index": 0 },
+        { "node": "Append to Google Sheets (Enable)", "type": "main", "index": 0 }
+      ]]
+    }
+  }
+}

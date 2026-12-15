@@ -1,0 +1,146 @@
+{
+  "name": "Daily FDA 510(k) Medical Device Clearances & Recall Enforcement Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily FDA 510(k) Medical Device Clearances & Recall Alerts ($4/1k)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Edit `datasets` (default `510k,device_recalls,drug_recalls`; also supports `food_recalls`), optional `query` (e.g. `AI`, `cardiac`, `insulin`), `classification` (`Class I`, `Class II`, `Class III`), `status` (`Ongoing`, `Completed`, `Terminated`), and 2-letter US `state`.\n3. `onlyNew: true` returns only newly cleared 510(k) devices and newly published FDA recall enforcement reports each morning ($0.004/record, zero proxies, zero API key).\n4. Enable **Send Alert to Slack Webhook** (paste `slackWebhookUrl` in Config) and/or **Append to Google Sheets** (attach your Google Sheets credential).\n\nActor: [OpenFDA Medical Devices & Recalls API](https://apify.com/vimplement/openfda-medical-devices-recalls-api) · Free lookup: [vimplement-tools.pages.dev/fda-device-lookup](https://vimplement-tools.pages.dev/fda-device-lookup/)",
+        "height": 240,
+        "width": 680,
+        "color": 5
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 20]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "daily-trigger",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 340]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "ds", "name": "datasets", "value": "510k,device_recalls,drug_recalls", "type": "string" },
+            { "id": "q", "name": "query", "value": "", "type": "string" },
+            { "id": "cls", "name": "classification", "value": "", "type": "string" },
+            { "id": "st", "name": "status", "value": "", "type": "string" },
+            { "id": "state", "name": "state", "value": "", "type": "string" },
+            { "id": "maxr", "name": "maxResultsPerDataset", "value": 25, "type": "number" },
+            { "id": "slack", "name": "slackWebhookUrl", "value": "YOUR_SLACK_WEBHOOK_URL", "type": "string" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~openfda-medical-devices-recalls-api/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ datasets: ($json.datasets || '510k,device_recalls,drug_recalls').split(',').map(s => s.trim()).filter(Boolean), ...($json.query ? { query: $json.query.trim() } : {}), ...($json.classification ? { classification: $json.classification.trim() } : {}), ...($json.status ? { status: $json.status.trim() } : {}), ...($json.state ? { state: $json.state.trim().toUpperCase() } : {}), onlyNew: true, maxResultsPerDataset: $json.maxResultsPerDataset }) }}"
+      },
+      "id": "fda-fetch",
+      "name": "Fetch New FDA 510(k) & Recalls ($4/1k)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 340]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items\n  .filter(i => i.json && (i.json.recordId || i.json.kNumber || i.json.recallNumber || i.json.k_number || i.json.recall_number))\n  .map(i => {\n    const r = i.json;\n    const recordId = r.recordId || r.kNumber || r.k_number || r.recallNumber || r.recall_number || '';\n    const dataset = r.dataset || (r.kNumber || r.k_number ? '510k' : 'device_recalls');\n    const is510k = dataset === '510k';\n    const title = r.title || r.deviceName || r.device_name || r.productDescription || r.product_description || recordId;\n    const firm = r.firm || r.applicant || r.recallingFirm || r.recalling_firm || 'Unknown';\n    const contact = r.contact || '';\n    const category = r.category || r.classification || r.advisoryCommittee || r.advisory_committee_description || '';\n    const status = r.status || r.decisionDescription || r.decision_description || '';\n    const date = r.date || r.decisionDate || r.decision_date || r.reportDate || r.report_date || '';\n    const detail = r.detail || r.reasonForRecall || r.reason_for_recall || r.clearanceType || r.clearance_type || '';\n    const quantity = r.quantity || r.productQuantity || r.product_quantity || '';\n    const location = r.location || [r.city, r.state].filter(Boolean).join(', ');\n    const fdaUrl = r.fdaUrl || r.url || (is510k ? `https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpmn/pmn.cfm?ID=${recordId}` : 'https://www.accessdata.fda.gov/scripts/ires/');\n    const tag = is510k ? '510(k) CLEARANCE' : `${dataset.replace('_', ' ').toUpperCase()}${category ? ' · ' + category : ''}`;\n    const slackText = [\n      `*[${tag}] ${recordId}* — *${title}*`,\n      `${is510k ? 'Applicant' : 'Recalling Firm'}: *${firm}*${location ? ' (' + location + ')' : ''} | Status: ${status || '-'} | Date: ${date || '-'}`,\n      contact ? `Regulatory Contact: ${contact}` : null,\n      detail ? `${is510k ? 'Clearance Type' : 'Reason'}: ${detail}` : null,\n      quantity ? `Quantity: ${quantity}` : null,\n      `FDA Record: ${fdaUrl}`\n    ].filter(Boolean).join('\\n');\n    return {\n      json: {\n        recordId,\n        dataset,\n        title,\n        firm,\n        contact,\n        category,\n        status,\n        date,\n        detail,\n        quantity,\n        location,\n        fdaUrl,\n        slackText\n      }\n    };\n  });"
+      },
+      "id": "format-alerts",
+      "name": "Format FDA Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Set Apify Token)').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
+      },
+      "id": "slack-alert",
+      "name": "Send Alert to Slack Webhook (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1240, 240],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "FDA_510k_Recalls_Alerts",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-append",
+      "name": "Append to Google Sheets (Enable)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1240, 440],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Daily Schedule": {
+      "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]]
+    },
+    "Config (Set Apify Token)": {
+      "main": [[{ "node": "Fetch New FDA 510(k) & Recalls ($4/1k)", "type": "main", "index": 0 }]]
+    },
+    "Fetch New FDA 510(k) & Recalls ($4/1k)": {
+      "main": [[{ "node": "Format FDA Alert", "type": "main", "index": 0 }]]
+    },
+    "Format FDA Alert": {
+      "main": [[
+        { "node": "Send Alert to Slack Webhook (Enable)", "type": "main", "index": 0 },
+        { "node": "Append to Google Sheets (Enable)", "type": "main", "index": 0 }
+      ]]
+    }
+  }
+}

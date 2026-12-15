@@ -1,0 +1,77 @@
+{
+  "name": "Bulk AI Search (GEO) & llms.txt Agency Client Audit",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Bulk AI Search (GEO) & llms.txt Client Audit ($5/1k)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Edit `domains` (comma-separated prospect domains).\n3. Click **Test workflow** — returns 0-100 GEO readiness score, blocked AI bots (`GPTBot`, `ClaudeBot`, `PerplexityBot`), `/llms.txt` status, Schema.org & prioritized fixes.\n\nActor: [AI Search (GEO) & llms.txt Readiness Auditor](https://apify.com/vimplement/ai-search-geo-llms-txt-readiness-auditor).",
+        "height": 210,
+        "width": 600,
+        "color": 3
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 40]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [200, 320]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "doms", "name": "domains", "value": "https://stripe.com,https://shopify.com,https://anthropic.com", "type": "string" },
+            { "id": "minsc", "name": "maxScoreFilter", "value": 85, "type": "number" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [420, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~ai-search-geo-llms-txt-readiness-auditor/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ domains: $json.domains.split(',').map(s => s.trim()).filter(Boolean), concurrency: 8 }) }}"
+      },
+      "id": "geo-audit",
+      "name": "Audit AI Search (GEO) Readiness ($5/1k)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cap = $('Config (Set Apify Token)').first().json.maxScoreFilter || 85;\nreturn items.filter(i => (i.json.aiReadinessScore || 0) < cap);"
+      },
+      "id": "filter-needs-fixes",
+      "name": "Filter Prospects Scoring < 85",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [940, 320]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": { "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]] },
+    "Config (Set Apify Token)": { "main": [[{ "node": "Audit AI Search (GEO) Readiness ($5/1k)", "type": "main", "index": 0 }]] },
+    "Audit AI Search (GEO) Readiness ($5/1k)": { "main": [[{ "node": "Filter Prospects Scoring < 85", "type": "main", "index": 0 }]] }
+  }
+}
