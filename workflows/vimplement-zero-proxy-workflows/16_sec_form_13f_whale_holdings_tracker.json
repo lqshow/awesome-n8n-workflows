@@ -1,0 +1,181 @@
+{
+  "name": "Weekly SEC Form 13F Hedge Fund Whale Holdings Tracker",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Weekly SEC Form 13F Hedge Fund Whale Holdings Tracker ($6/1k)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Defaults pull official SEC EDGAR `13F-HR` XML filings for **Berkshire Hathaway, Bridgewater Associates, Scion Asset Management, Pershing Square & Tiger Global** with consolidated exact USD values, true full-portfolio weights (`portfolioWeightPct`), and `PUT`/`CALL` option flags ($0.006/holding, zero proxies, zero API key — vs `$29-$300+/mo` WhaleWisdom / SEC-API.io / FMP).\n3. Optional: customize `managers` (comma-separated fund names or 10-digit CIKs), `minPositionValueUsd` (default `10000000`), `issuerFilter` (e.g. `NVIDIA`, `APPLE`, or CUSIP), `includePutCall` (`all`, `shares_only`, `options_only`), `maxHoldingsPerManager`, and `maxTotalHoldings`.\n4. Enable any alert channel you want: **Send Alert to Slack Webhook**, **Send Alert to Discord Webhook**, **Send Whale Holdings Email** (attach SMTP credential), and/or **Append to Google Sheets**.\n\nActor: [SEC Form 13F Hedge Fund Holdings API](https://apify.com/vimplement/sec-form-13f-hedge-fund-holdings-api) · Free lookup: [vimplement-tools.pages.dev/sec-13f-holdings](https://vimplement-tools.pages.dev/sec-13f-holdings/)",
+        "height": 270,
+        "width": 720,
+        "color": 5
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 20]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "weekly-trigger",
+      "name": "Weekly Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 360]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "mgrs", "name": "managers", "value": "Berkshire Hathaway, Bridgewater Associates, Scion Asset Management, Pershing Square, Tiger Global", "type": "string" },
+            { "id": "min", "name": "minPositionValueUsd", "value": 10000000, "type": "number" },
+            { "id": "iss", "name": "issuerFilter", "value": "", "type": "string" },
+            { "id": "pc", "name": "includePutCall", "value": "all", "type": "string" },
+            { "id": "sort", "name": "sortBy", "value": "value_desc", "type": "string" },
+            { "id": "maxm", "name": "maxHoldingsPerManager", "value": 25, "type": "number" },
+            { "id": "maxt", "name": "maxTotalHoldings", "value": 100, "type": "number" },
+            { "id": "slack", "name": "slackWebhookUrl", "value": "YOUR_SLACK_WEBHOOK_URL", "type": "string" },
+            { "id": "discord", "name": "discordWebhookUrl", "value": "YOUR_DISCORD_WEBHOOK_URL", "type": "string" },
+            { "id": "email", "name": "alertEmail", "value": "YOUR_ALERT_EMAIL", "type": "string" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 360]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~sec-form-13f-hedge-fund-holdings-api/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ managers: ($json.managers || 'Berkshire Hathaway').split(',').map(s => s.trim()).filter(Boolean), minPositionValueUsd: Number($json.minPositionValueUsd) || 0, issuerFilter: String($json.issuerFilter || '').trim(), includePutCall: $json.includePutCall || 'all', sortBy: $json.sortBy || 'value_desc', maxHoldingsPerManager: Number($json.maxHoldingsPerManager) || 25, maxTotalHoldings: Number($json.maxTotalHoldings) || 100 }) }}"
+      },
+      "id": "sec13f-fetch",
+      "name": "Fetch SEC Form 13F Whale Holdings ($6/1k)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 360]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fmtUsd = v => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? '$' + Math.round(Number(v)).toLocaleString('en-US') : 'N/A';\nconst fmtCompact = v => {\n  const n = Number(v);\n  if (!Number.isFinite(n)) return 'N/A';\n  if (n >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';\n  if (n >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';\n  return '$' + Math.round(n).toLocaleString('en-US');\n};\nreturn items\n  .filter(i => i.json && i.json.issuerName && i.json.managerName)\n  .map(i => {\n    const h = i.json;\n    const managerName = String(h.managerName);\n    const managerCik = String(h.managerCik || '');\n    const issuerName = String(h.issuerName);\n    const cusip = h.cusip || '';\n    const valueUsd = Number.isFinite(Number(h.valueUsd)) ? Number(h.valueUsd) : 0;\n    const portfolioWeightPct = Number.isFinite(Number(h.portfolioWeightPct)) ? Number(h.portfolioWeightPct) : 0;\n    const sharesOrPrincipal = Number.isFinite(Number(h.sharesOrPrincipal)) ? Number(h.sharesOrPrincipal) : 0;\n    const sharesType = h.sharesType || 'SH';\n    const putCall = h.putCall || null;\n    const reportDate = h.reportDate || '';\n    const filingDate = h.filingDate || '';\n    const filingUrl = h.filingUrl || '';\n    const optTag = putCall ? ` [${putCall}]` : '';\n    const wtStr = portfolioWeightPct.toFixed(2) + '%';\n    const sharesStr = Math.round(sharesOrPrincipal).toLocaleString('en-US');\n    const slackText = [\n      `*[SEC Form 13F · ${managerName}]* *${issuerName}*${optTag}`,\n      `Position: *${fmtCompact(valueUsd)}* (${fmtUsd(valueUsd)}) | Weight: *${wtStr}* | Shares: *${sharesStr} ${sharesType}*`,\n      `CUSIP: ${cusip || '-'} | Quarter End: *${reportDate || '-'}* | Filed: *${filingDate || '-'}*`,\n      filingUrl ? `SEC 13F Filing: ${filingUrl}` : ''\n    ].filter(Boolean).join('\\n');\n    const discordContent = [\n      `**[SEC Form 13F · ${managerName}] ${issuerName}${optTag}**`,\n      `Position: **${fmtCompact(valueUsd)}** (${fmtUsd(valueUsd)}) | Weight: **${wtStr}** | Shares: **${sharesStr} ${sharesType}**`,\n      `CUSIP: ${cusip || '-'} | Quarter End: **${reportDate || '-'}** | Filed: **${filingDate || '-'}**`,\n      filingUrl ? `SEC 13F Filing: ${filingUrl}` : ''\n    ].filter(Boolean).join('\\n');\n    const emailSubject = `[13F Whale] ${managerName} — ${issuerName}${optTag} (${fmtCompact(valueUsd)} · ${wtStr})`;\n    const emailBody = [\n      `SEC Form 13F Institutional Holding`,\n      `Manager: ${managerName}${managerCik ? ' (CIK ' + managerCik + ')' : ''}`,\n      `Issuer: ${issuerName}${optTag}${cusip ? ' · CUSIP ' + cusip : ''}`,\n      `Position Value: ${fmtUsd(valueUsd)} (${wtStr} of 13F portfolio)`,\n      `Shares: ${sharesStr} ${sharesType}`,\n      `Quarter End: ${reportDate || '-'} | Filed: ${filingDate || '-'}`,\n      filingUrl ? `SEC 13F Filing: ${filingUrl}` : ''\n    ].filter(Boolean).join('\\n');\n    return {\n      json: {\n        managerName,\n        managerCik,\n        issuerName,\n        cusip,\n        valueUsd,\n        portfolioWeightPct,\n        sharesOrPrincipal,\n        sharesType,\n        putCall,\n        reportDate,\n        filingDate,\n        filingUrl,\n        slackText,\n        discordContent,\n        emailSubject,\n        emailBody\n      }\n    };\n  });"
+      },
+      "id": "format-alerts",
+      "name": "Format Whale Holdings Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 360]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Set Apify Token)').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
+      },
+      "id": "slack-alert",
+      "name": "Send Alert to Slack Webhook (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1260, 140],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Set Apify Token)').first().json.discordWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.discordContent }) }}"
+      },
+      "id": "discord-alert",
+      "name": "Send Alert to Discord Webhook (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1260, 300],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "fromEmail": "alerts@yourdomain.com",
+        "toEmail": "={{ $('Config (Set Apify Token)').first().json.alertEmail }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.emailBody }}"
+      },
+      "id": "email-alert",
+      "name": "Send Whale Holdings Email (Enable)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1260, 460],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "SEC_Form_13F_Whale_Holdings",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-append",
+      "name": "Append to Google Sheets (Enable)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1260, 620],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Weekly Schedule": {
+      "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]]
+    },
+    "Config (Set Apify Token)": {
+      "main": [[{ "node": "Fetch SEC Form 13F Whale Holdings ($6/1k)", "type": "main", "index": 0 }]]
+    },
+    "Fetch SEC Form 13F Whale Holdings ($6/1k)": {
+      "main": [[{ "node": "Format Whale Holdings Alert", "type": "main", "index": 0 }]]
+    },
+    "Format Whale Holdings Alert": {
+      "main": [[
+        { "node": "Send Alert to Slack Webhook (Enable)", "type": "main", "index": 0 },
+        { "node": "Send Alert to Discord Webhook (Enable)", "type": "main", "index": 0 },
+        { "node": "Send Whale Holdings Email (Enable)", "type": "main", "index": 0 },
+        { "node": "Append to Google Sheets (Enable)", "type": "main", "index": 0 }
+      ]]
+    }
+  }
+}

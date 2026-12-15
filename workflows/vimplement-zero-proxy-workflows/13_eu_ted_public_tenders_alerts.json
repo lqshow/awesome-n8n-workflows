@@ -1,0 +1,146 @@
+{
+  "name": "Daily EU & Norway Public Procurement Tenders Alerts (TED v3)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily EU & Norway Public Procurement Tenders Alerts ($5/1k)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Edit `countries` (ISO-3 codes, default `NOR,SWE,DNK`; e.g. `DEU,FRA,NLD` or empty for all EU/EEA), `cpvCodes` (8-digit CPV codes, default `72000000` for IT & Software), optional `query`, `noticeTypes` (`cn-standard,pin-only`), and `daysBack` (`30`).\n3. `onlyNew: true` returns only newly published active EU/EEA TED v3 tenders each morning ($0.005/tender, zero proxies, zero API key).\n4. Enable **Send Alert to Slack Webhook** (paste `slackWebhookUrl` in Config) and/or **Append to Google Sheets** (attach your Google Sheets credential).\n\nActor: [EU & Norway TED Public Procurement Tenders API](https://apify.com/vimplement/eu-ted-public-procurement-tenders-api) · Free finder: [vimplement-tools.pages.dev/eu-ted-tenders](https://vimplement-tools.pages.dev/eu-ted-tenders/)",
+        "height": 240,
+        "width": 680,
+        "color": 5
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 20]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "daily-trigger",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 340]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "ctry", "name": "countries", "value": "NOR,SWE,DNK", "type": "string" },
+            { "id": "cpv", "name": "cpvCodes", "value": "72000000", "type": "string" },
+            { "id": "q", "name": "query", "value": "", "type": "string" },
+            { "id": "types", "name": "noticeTypes", "value": "cn-standard,pin-only", "type": "string" },
+            { "id": "days", "name": "daysBack", "value": 30, "type": "number" },
+            { "id": "maxr", "name": "maxResults", "value": 25, "type": "number" },
+            { "id": "slack", "name": "slackWebhookUrl", "value": "YOUR_SLACK_WEBHOOK_URL", "type": "string" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~eu-ted-public-procurement-tenders-api/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ countries: ($json.countries || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean), cpvCodes: ($json.cpvCodes || '').split(',').map(s => s.trim()).filter(Boolean), ...($json.query ? { query: $json.query.trim() } : {}), noticeTypes: ($json.noticeTypes || 'cn-standard,pin-only').split(',').map(s => s.trim()).filter(Boolean), daysBack: $json.daysBack, activeOnly: true, onlyNew: true, maxResults: $json.maxResults }) }}"
+      },
+      "id": "ted-fetch",
+      "name": "Fetch New EU & Norway TED Tenders ($5/1k)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 340]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items\n  .filter(i => i.json && (i.json.publicationNumber || i.json.publication_number || i.json.title))\n  .map(i => {\n    const t = i.json;\n    const publicationNumber = t.publicationNumber || t.publication_number || '';\n    const title = t.title || t.noticeTitle || publicationNumber;\n    const buyerName = t.buyerName || t.buyer_name || 'See TED notice';\n    const country = Array.isArray(t.buyerCountries) ? t.buyerCountries[0] : (t.country || t.buyerCountry || t.buyer_country || '');\n    const buyerEmail = Array.isArray(t.buyerEmails) ? t.buyerEmails[0] : (t.buyerEmail || t.buyer_email || '');\n    const cpvList = Array.isArray(t.cpvCodes) ? t.cpvCodes : (Array.isArray(t.cpv) ? t.cpv : (t.cpvCode ? [t.cpvCode] : []));\n    const cpvCodes = cpvList.join(', ');\n    const publicationDate = t.publicationDate || t.publication_date || '';\n    const deadline = t.deadline || t.submissionDeadline || t.deadlineDate || '';\n    const estimatedValue = t.estimatedValue ?? t.estimated_value ?? '';\n    const currency = t.currency || t.estimatedValueCurrency || t.estimated_value_currency || '';\n    const valueLabel = estimatedValue ? `${Number(estimatedValue).toLocaleString('en-US')} ${currency}`.trim() : '';\n    const noticeType = t.noticeType || t.notice_type || '';\n    const procedureType = t.procedureType || t.procedure_type || '';\n    const tedUrl = t.tedUrl || t.url || (publicationNumber ? `https://ted.europa.eu/en/notice/-/detail/${publicationNumber}` : '');\n    const slackText = [\n      `*[${country || 'EU/EEA'} · ${publicationNumber}]* *${title}*`,\n      `Buyer: *${buyerName}*${buyerEmail ? ' | Email: ' + buyerEmail : ''}`,\n      `Deadline: *${deadline || 'See TED'}*${valueLabel ? ' | Est. Value: *' + valueLabel + '*' : ''} | CPV: ${cpvCodes || '-'}`,\n      `Type: ${noticeType || '-'} (${procedureType || '-'}) | Published: ${publicationDate || '-'}`,\n      `TED Notice: ${tedUrl}`\n    ].join('\\n');\n    return {\n      json: {\n        publicationNumber,\n        publicationDate,\n        title,\n        buyerName,\n        country,\n        buyerEmail,\n        cpvCodes,\n        deadline,\n        estimatedValue,\n        currency,\n        noticeType,\n        procedureType,\n        tedUrl,\n        slackText\n      }\n    };\n  });"
+      },
+      "id": "format-alerts",
+      "name": "Format EU Tender Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Set Apify Token)').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
+      },
+      "id": "slack-alert",
+      "name": "Send Alert to Slack Webhook (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1240, 240],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "EU_TED_Tenders_Alerts",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-append",
+      "name": "Append to Google Sheets (Enable)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1240, 440],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Daily Schedule": {
+      "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]]
+    },
+    "Config (Set Apify Token)": {
+      "main": [[{ "node": "Fetch New EU & Norway TED Tenders ($5/1k)", "type": "main", "index": 0 }]]
+    },
+    "Fetch New EU & Norway TED Tenders ($5/1k)": {
+      "main": [[{ "node": "Format EU Tender Alert", "type": "main", "index": 0 }]]
+    },
+    "Format EU Tender Alert": {
+      "main": [[
+        { "node": "Send Alert to Slack Webhook (Enable)", "type": "main", "index": 0 },
+        { "node": "Append to Google Sheets (Enable)", "type": "main", "index": 0 }
+      ]]
+    }
+  }
+}

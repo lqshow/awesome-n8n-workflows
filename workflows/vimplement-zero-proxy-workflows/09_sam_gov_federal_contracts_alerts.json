@@ -1,0 +1,145 @@
+{
+  "name": "Daily SAM.gov Federal Contracts & Contracting Officer Email Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily SAM.gov Federal Contracts & Contracting Officer Alerts ($5/1k)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Edit `queries` (e.g. `software,cybersecurity`), `naicsCodes` (e.g. `541511`), `noticeTypes` (`o,k,p,r`), and optional `setAside` (`SBA`, `8A`, `SDVOSBC`).\n3. `onlyNew: true` returns only newly published solicitations each morning with contracting officer name, email & phone.\n4. Enable **Send Alert to Slack Webhook** (paste `slackWebhookUrl` in Config) and/or **Append to Google Sheets** (attach your Google Sheets credential).\n\nActor: [SAM.gov US Federal Contracts API](https://apify.com/vimplement/sam-gov-federal-contracts-api) · Free checker: [vimplement-tools.pages.dev/sam-gov-contracts](https://vimplement-tools.pages.dev/sam-gov-contracts/)",
+        "height": 230,
+        "width": 660,
+        "color": 5
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 20]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "daily-trigger",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 340]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "q", "name": "queries", "value": "software,cybersecurity", "type": "string" },
+            { "id": "naics", "name": "naicsCodes", "value": "541511", "type": "string" },
+            { "id": "types", "name": "noticeTypes", "value": "o,k,p,r", "type": "string" },
+            { "id": "sa", "name": "setAside", "value": "", "type": "string" },
+            { "id": "maxr", "name": "maxResults", "value": 25, "type": "number" },
+            { "id": "slack", "name": "slackWebhookUrl", "value": "YOUR_SLACK_WEBHOOK_URL", "type": "string" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~sam-gov-federal-contracts-api/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ queries: $json.queries.split(',').map(s => s.trim()).filter(Boolean), naicsCodes: $json.naicsCodes.split(',').map(s => s.trim()).filter(Boolean), noticeTypes: $json.noticeTypes.split(',').map(s => s.trim()).filter(Boolean), ...($json.setAside ? { setAside: $json.setAside.trim() } : {}), includeContactDetails: true, onlyNew: true, maxResults: $json.maxResults }) }}"
+      },
+      "id": "sam-fetch",
+      "name": "Fetch New SAM.gov Contracts ($5/1k)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 340]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items\n  .filter(i => i.json && i.json.title)\n  .map(i => {\n    const c = i.json;\n    const agency = [c.department, c.agency].filter(Boolean).join(' / ') || 'US Federal';\n    const officer = [c.contactName, c.contactEmail, c.contactPhone].filter(Boolean).join(' | ') || 'See SAM.gov';\n    const slackText = [\n      `*${c.title}*`,\n      `Agency: ${agency}`,\n      `Type: ${c.noticeType || c.noticeTypeCode || '-'} | NAICS: ${c.naicsCode || '-'} | Set-Aside: ${c.setAside || 'None'} | Deadline: ${c.responseDeadline || 'TBD'}`,\n      `Contracting Officer: ${officer}`,\n      `SAM.gov: ${c.samUrl || c.url || ''}`\n    ].join('\\n');\n    return {\n      json: {\n        title: c.title,\n        solicitationNumber: c.solicitationNumber || '',\n        noticeType: c.noticeType || c.noticeTypeCode || '',\n        department: c.department || '',\n        agency: c.agency || '',\n        naicsCode: c.naicsCode || '',\n        setAside: c.setAside || '',\n        responseDeadline: c.responseDeadline || '',\n        contactName: c.contactName || '',\n        contactEmail: c.contactEmail || '',\n        contactPhone: c.contactPhone || '',\n        samUrl: c.samUrl || c.url || '',\n        slackText\n      }\n    };\n  });"
+      },
+      "id": "format-alerts",
+      "name": "Filter & Format Bid Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Set Apify Token)').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
+      },
+      "id": "slack-alert",
+      "name": "Send Alert to Slack Webhook (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1240, 240],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "SAM_Contracts",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-append",
+      "name": "Append to Google Sheets (Enable)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1240, 440],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Daily Schedule": {
+      "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]]
+    },
+    "Config (Set Apify Token)": {
+      "main": [[{ "node": "Fetch New SAM.gov Contracts ($5/1k)", "type": "main", "index": 0 }]]
+    },
+    "Fetch New SAM.gov Contracts ($5/1k)": {
+      "main": [[{ "node": "Filter & Format Bid Alert", "type": "main", "index": 0 }]]
+    },
+    "Filter & Format Bid Alert": {
+      "main": [[
+        { "node": "Send Alert to Slack Webhook (Enable)", "type": "main", "index": 0 },
+        { "node": "Append to Google Sheets (Enable)", "type": "main", "index": 0 }
+      ]]
+    }
+  }
+}

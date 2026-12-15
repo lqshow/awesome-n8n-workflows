@@ -1,0 +1,244 @@
+{
+  "name": "Daily CISA KEV Zero-Day & Ransomware CVE SecOps Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily CISA KEV Zero-Day & Ransomware CVE Alerts ($4/1k)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Defaults poll the official U.S. **CISA Known Exploited Vulnerabilities (KEV)** catalog (`source: \"kev\"`, `onlyNew: true`) at `$0.004/vuln` (zero proxies, zero API key — vs `$500-$3,000+/mo` VulnDB / Recorded Future / enterprise threat feeds).\n3. Optional: switch `source` to `nvd` (with `minSeverity: \"CRITICAL\"`), filter `query` by vendor/product (e.g. `Microsoft`, `Fortinet`, `Cisco`, `Ivanti`), or set `ransomwareOnly: true`.\n4. Enable **Ransomware Confirmed** escalation outputs (**Urgent Slack**, **PagerDuty Events v2**, **Urgent Email**) plus **Standard KEV SecOps Slack** and **Google Sheets** audit logging.\n\nActor: [CISA KEV & NIST NVD CVE Vulnerabilities API](https://apify.com/vimplement/cisa-kev-nvd-cve-vulnerabilities-api) · Free lookup: [vimplement-tools.pages.dev/cve-kev-lookup](https://vimplement-tools.pages.dev/cve-kev-lookup/)",
+        "height": 290,
+        "width": 760,
+        "color": 5
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 20]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "daily-trigger",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 420]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "src", "name": "source", "value": "kev", "type": "string" },
+            { "id": "qry", "name": "query", "value": "", "type": "string" },
+            { "id": "rw", "name": "ransomwareOnly", "value": false, "type": "boolean" },
+            { "id": "sev", "name": "minSeverity", "value": "ALL", "type": "string" },
+            { "id": "days", "name": "daysBack", "value": 30, "type": "number" },
+            { "id": "maxr", "name": "maxRecords", "value": 50, "type": "number" },
+            { "id": "slk-rw", "name": "slackRansomwareWebhookUrl", "value": "YOUR_SLACK_RANSOMWARE_WEBHOOK_URL", "type": "string" },
+            { "id": "slk-sec", "name": "slackSecopsWebhookUrl", "value": "YOUR_SLACK_SECOPS_WEBHOOK_URL", "type": "string" },
+            { "id": "pd-key", "name": "pagerDutyRoutingKey", "value": "YOUR_PAGERDUTY_ROUTING_KEY", "type": "string" },
+            { "id": "email", "name": "alertEmail", "value": "YOUR_URGENT_SECOPS_EMAIL", "type": "string" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~cisa-kev-nvd-cve-vulnerabilities-api/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ source: String($json.source || 'kev').trim().toLowerCase(), query: String($json.query || '').trim(), ransomwareOnly: $json.ransomwareOnly === true, minSeverity: String($json.minSeverity || 'ALL').trim().toUpperCase(), daysBack: Number($json.daysBack) || 30, maxRecords: Number($json.maxRecords) || 50, onlyNew: true }) }}"
+      },
+      "id": "cve-kev-fetch",
+      "name": "Fetch New CISA KEV & CVE Alerts ($4/1k)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "const routingKey = String($('Config (Set Apify Token)').first().json.pagerDutyRoutingKey || '');\nreturn items\n  .filter(i => i.json && (i.json.cveId || i.json.cveID || i.json.id))\n  .map(i => {\n    const v = i.json;\n    const cveId = String(v.cveId || v.cveID || v.id).trim().toUpperCase();\n    const vendor = String(v.vendor || v.vendorProject || 'Unknown Vendor').trim();\n    const product = String(v.product || '').trim();\n    const title = String(v.title || v.vulnerabilityName || cveId).trim();\n    const description = String(v.description || v.shortDescription || '').trim();\n    const requiredAction = String(v.requiredAction || '').trim();\n    const ransomwareUse = String(v.knownRansomwareCampaignUse || 'Unknown').trim();\n    const isRansomware = v.isRansomware === true || ransomwareUse.toLowerCase() === 'known';\n    const alertTier = isRansomware ? 'ransomware' : 'standard';\n    const tierTag = isRansomware ? 'URGENT RANSOMWARE KEV' : 'CISA KEV ACTIVE';\n    const dateAdded = String(v.dateAddedToKev || v.dateAdded || v.datePublished || '');\n    const remediationDueDate = String(v.remediationDueDate || v.dueDate || '');\n    const cvssScore = v.cvssScore !== null && v.cvssScore !== undefined ? Number(v.cvssScore) : null;\n    const cvssSeverity = String(v.cvssSeverity || '').toUpperCase();\n    const cwes = Array.isArray(v.cwes) ? v.cwes.filter(Boolean).join('; ') : String(v.cwes || '');\n    const nvdUrl = String(v.nvdUrl || `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(cveId)}`);\n    const target = product && product.toLowerCase() !== vendor.toLowerCase() ? `${vendor} ${product}` : vendor;\n    const cvssLine = cvssScore !== null ? ` | CVSS: *${cvssScore.toFixed(1)}${cvssSeverity ? ' ' + cvssSeverity : ''}*` : '';\n    const slackText = [\n      `*[${tierTag} · ${cveId}]* *${title}*`,\n      `Affected: *${target}*${cvssLine}`,\n      `Added: *${dateAdded || '-'}*${remediationDueDate ? ` | Remediation Due: *${remediationDueDate}*` : ''} | Ransomware: *${ransomwareUse}*`,\n      description ? description.slice(0, 320) : '',\n      requiredAction ? `Action: ${requiredAction.slice(0, 240)}` : '',\n      `NIST NVD: ${nvdUrl}`\n    ].filter(Boolean).join('\\n');\n    const emailSubject = `[${tierTag}] ${cveId} — ${target}${remediationDueDate ? ' (Due ' + remediationDueDate + ')' : ''}`;\n    const emailBody = [\n      `CISA KEV / NIST NVD Vulnerability Alert (${tierTag})`,\n      `CVE: ${cveId}`,\n      `Title: ${title}`,\n      `Affected: ${target}`,\n      `Ransomware Campaign Use: ${ransomwareUse}`,\n      `Added: ${dateAdded || '-'}${remediationDueDate ? ' | Due: ' + remediationDueDate : ''}`,\n      cvssScore !== null ? `CVSS: ${cvssScore.toFixed(1)} ${cvssSeverity}` : '',\n      cwes ? `CWE: ${cwes}` : '',\n      description ? `\\nSummary: ${description}` : '',\n      requiredAction ? `\\nRequired Action: ${requiredAction}` : '',\n      `\\nNVD Detail: ${nvdUrl}`\n    ].filter(Boolean).join('\\n');\n    const pagerDutyPayload = {\n      routing_key: routingKey,\n      event_action: 'trigger',\n      dedup_key: `cisa-kev-${cveId}`,\n      payload: {\n        summary: `[RANSOMWARE KEV] ${cveId}: ${title}`.slice(0, 1024),\n        source: 'cisa-kev-nvd-cve-api',\n        severity: 'critical',\n        component: target,\n        group: 'secops-kev',\n        custom_details: {\n          cveId,\n          vendor,\n          product,\n          knownRansomwareCampaignUse: ransomwareUse,\n          dateAdded,\n          remediationDueDate,\n          cvssScore,\n          cwes,\n          requiredAction,\n          nvdUrl\n        }\n      },\n      links: [{ href: nvdUrl, text: `NIST NVD ${cveId}` }]\n    };\n    return {\n      json: {\n        alertTier,\n        cveId,\n        vendor,\n        product,\n        title,\n        isRansomware,\n        knownRansomwareCampaignUse: ransomwareUse,\n        dateAdded,\n        remediationDueDate,\n        cvssScore,\n        cvssSeverity,\n        cwes,\n        requiredAction,\n        nvdUrl,\n        slackText,\n        emailSubject,\n        emailBody,\n        pagerDutyPayload\n      }\n    };\n  });"
+      },
+      "id": "format-alerts",
+      "name": "Format & Classify KEV Threat",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 420]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.alertTier }}",
+                    "rightValue": "ransomware",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Ransomware Confirmed"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "route-tier",
+      "name": "Route Ransomware vs Standard KEV",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [1240, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Set Apify Token)').first().json.slackRansomwareWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
+      },
+      "id": "slack-ransomware",
+      "name": "Slack: Ransomware KEV Urgent (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1540, 80],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://events.pagerduty.com/v2/enqueue",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.pagerDutyPayload) }}"
+      },
+      "id": "pagerduty-ransomware",
+      "name": "PagerDuty: Ransomware Incident (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1540, 220],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "fromEmail": "secops-alerts@yourdomain.com",
+        "toEmail": "={{ $('Config (Set Apify Token)').first().json.alertEmail }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.emailBody }}"
+      },
+      "id": "email-ransomware",
+      "name": "Email: Ransomware KEV Alert (Enable)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1540, 360],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Set Apify Token)').first().json.slackSecopsWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
+      },
+      "id": "slack-secops",
+      "name": "Slack: SecOps CISA KEV Feed (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1540, 500],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "CISA_KEV_Vulnerabilities",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-append",
+      "name": "Append to Google Sheets (Enable)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1240, 580],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Daily Schedule": {
+      "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]]
+    },
+    "Config (Set Apify Token)": {
+      "main": [[{ "node": "Fetch New CISA KEV & CVE Alerts ($4/1k)", "type": "main", "index": 0 }]]
+    },
+    "Fetch New CISA KEV & CVE Alerts ($4/1k)": {
+      "main": [[{ "node": "Format & Classify KEV Threat", "type": "main", "index": 0 }]]
+    },
+    "Format & Classify KEV Threat": {
+      "main": [[
+        { "node": "Route Ransomware vs Standard KEV", "type": "main", "index": 0 },
+        { "node": "Append to Google Sheets (Enable)", "type": "main", "index": 0 }
+      ]]
+    },
+    "Route Ransomware vs Standard KEV": {
+      "main": [
+        [
+          { "node": "Slack: Ransomware KEV Urgent (Enable)", "type": "main", "index": 0 },
+          { "node": "PagerDuty: Ransomware Incident (Enable)", "type": "main", "index": 0 },
+          { "node": "Email: Ransomware KEV Alert (Enable)", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Slack: SecOps CISA KEV Feed (Enable)", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  }
+}

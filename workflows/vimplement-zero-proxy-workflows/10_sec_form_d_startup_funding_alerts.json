@@ -1,0 +1,145 @@
+{
+  "name": "Daily SEC Form D Startup Funding & Founder Phone Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily SEC Form D Startup Funding & Executive Alerts ($8/1k)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Edit `states` (e.g. `CA,NY,MA,TX` or leave blank for all US states), optional `query` (e.g. `AI` or `Labs`), `daysBack`, and `minAmountSoldUsd` (default `$500,000`).\n3. `onlyNew: true` and `excludePooledFunds: true` return only newly filed operating startups each morning (10x cheaper than `$80/1k` incumbents, zero proxies).\n4. Enable **Send Alert to Slack Webhook** (paste `slackWebhookUrl` in Config) and/or **Append to Google Sheets** (attach your Google Sheets credential).\n\nActor: [SEC Form D Startup Funding & Executives API](https://apify.com/vimplement/sec-form-d-startup-funding-leads-api) · Free checker: [vimplement-tools.pages.dev/sec-form-d-lookup](https://vimplement-tools.pages.dev/sec-form-d-lookup/)",
+        "height": 230,
+        "width": 660,
+        "color": 5
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 20]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "daily-trigger",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 340]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "q", "name": "query", "value": "", "type": "string" },
+            { "id": "days", "name": "daysBack", "value": 7, "type": "number" },
+            { "id": "st", "name": "states", "value": "CA,NY,MA,TX", "type": "string" },
+            { "id": "min", "name": "minAmountSoldUsd", "value": 500000, "type": "number" },
+            { "id": "maxr", "name": "maxResults", "value": 25, "type": "number" },
+            { "id": "slack", "name": "slackWebhookUrl", "value": "YOUR_SLACK_WEBHOOK_URL", "type": "string" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~sec-form-d-startup-funding-leads-api/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ...($json.query ? { query: $json.query.trim() } : {}), daysBack: $json.daysBack, ...($json.states ? { states: $json.states.split(',').map(s => s.trim().toUpperCase()).filter(Boolean) } : {}), excludePooledFunds: true, minAmountSoldUsd: $json.minAmountSoldUsd, includeXmlDetails: true, onlyNew: true, maxResults: $json.maxResults }) }}"
+      },
+      "id": "sec-fetch",
+      "name": "Fetch New SEC Form D Filings ($8/1k)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 340]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fmtUsd = v => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? '$' + Math.round(Number(v)).toLocaleString('en-US') : 'Indefinite';\nreturn items\n  .filter(i => i.json && (i.json.companyName || i.json.entityName))\n  .map(i => {\n    const f = i.json;\n    const companyName = f.companyName || f.entityName;\n    const amountSoldUsd = f.amountSoldUsd ?? f.totalAmountSold ?? null;\n    const totalOfferingUsd = f.totalOfferingUsd ?? f.totalOfferingAmount ?? null;\n    const phone = f.phone || f.issuerPhone || '';\n    const secUrl = f.secUrl || f.url || '';\n    const loc = [f.city, f.state].filter(Boolean).join(', ') || 'US';\n    const execs = Array.isArray(f.executives)\n      ? f.executives.map(e => typeof e === 'string' ? e : [e.firstName, e.lastName].filter(Boolean).join(' ') || e.name || '').filter(Boolean)\n      : [];\n    const signer = [f.signerName, f.signerTitle ? `(${f.signerTitle})` : ''].filter(Boolean).join(' ') || 'See SEC XML';\n    const slackText = [\n      `*${companyName}* — Raised *${fmtUsd(amountSoldUsd)}* (Offering: ${fmtUsd(totalOfferingUsd)})`,\n      `Industry: ${f.industryGroup || '-'} | Exemption: ${f.exemption || '-'} | Location: ${loc} | Filed: ${f.fileDate || '-'}`,\n      `Signer: ${signer}${phone ? ' | Phone: ' + phone : ''}`,\n      execs.length ? `Executives: ${execs.slice(0, 6).join(', ')}` : null,\n      `SEC EDGAR: ${secUrl}`\n    ].filter(Boolean).join('\\n');\n    return {\n      json: {\n        companyName,\n        cik: f.cik || '',\n        fileDate: f.fileDate || '',\n        amountSoldUsd,\n        totalOfferingUsd,\n        investorCount: f.investorCount ?? null,\n        exemption: f.exemption || '',\n        industryGroup: f.industryGroup || '',\n        city: f.city || '',\n        state: f.state || '',\n        phone,\n        signerName: f.signerName || '',\n        signerTitle: f.signerTitle || '',\n        executives: execs.join('; '),\n        secUrl,\n        slackText\n      }\n    };\n  });"
+      },
+      "id": "format-alerts",
+      "name": "Format Startup Funding Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Set Apify Token)').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
+      },
+      "id": "slack-alert",
+      "name": "Send Alert to Slack Webhook (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1240, 240],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "SEC_Form_D_Funding",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-append",
+      "name": "Append to Google Sheets (Enable)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1240, 440],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Daily Schedule": {
+      "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]]
+    },
+    "Config (Set Apify Token)": {
+      "main": [[{ "node": "Fetch New SEC Form D Filings ($8/1k)", "type": "main", "index": 0 }]]
+    },
+    "Fetch New SEC Form D Filings ($8/1k)": {
+      "main": [[{ "node": "Format Startup Funding Alert", "type": "main", "index": 0 }]]
+    },
+    "Format Startup Funding Alert": {
+      "main": [[
+        { "node": "Send Alert to Slack Webhook (Enable)", "type": "main", "index": 0 },
+        { "node": "Append to Google Sheets (Enable)", "type": "main", "index": 0 }
+      ]]
+    }
+  }
+}

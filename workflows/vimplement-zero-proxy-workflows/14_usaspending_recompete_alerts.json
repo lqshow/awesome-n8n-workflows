@@ -1,0 +1,148 @@
+{
+  "name": "Daily USASpending.gov Federal Contract Awards & Recompete Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily USASpending.gov Federal Contract Awards & Recompete Alerts ($5/1k)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Edit `awardCategory` (`contracts`, `grants`, or `idvs`), `naicsCodes` (default `541511` for IT & Software), optional `keywords`, `recipientName`, `agency`, `minAwardAmountUsd` (default `1000000`), and `daysBack` (`90`).\n3. `onlyNew: true` returns only newly awarded federal contracts each morning ($0.005/award, zero proxies, zero API key) with prime contractor names, exact dollar values & recompete end dates.\n4. Enable **Send Alert to Slack Webhook** (paste `slackWebhookUrl` in Config) and/or **Append to Google Sheets** (attach your Google Sheets credential).\n\nActor: [USASpending.gov Federal Contract Awards & Primes API](https://apify.com/vimplement/usaspending-federal-contract-awards-api) · Free finder: [vimplement-tools.pages.dev/usaspending-awards](https://vimplement-tools.pages.dev/usaspending-awards/)",
+        "height": 250,
+        "width": 680,
+        "color": 5
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 20]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "daily-trigger",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 340]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "cat", "name": "awardCategory", "value": "contracts", "type": "string" },
+            { "id": "naics", "name": "naicsCodes", "value": "541511", "type": "string" },
+            { "id": "kw", "name": "keywords", "value": "", "type": "string" },
+            { "id": "rec", "name": "recipientName", "value": "", "type": "string" },
+            { "id": "agy", "name": "agency", "value": "", "type": "string" },
+            { "id": "min", "name": "minAwardAmountUsd", "value": 1000000, "type": "number" },
+            { "id": "days", "name": "daysBack", "value": 90, "type": "number" },
+            { "id": "maxr", "name": "maxResults", "value": 25, "type": "number" },
+            { "id": "slack", "name": "slackWebhookUrl", "value": "YOUR_SLACK_WEBHOOK_URL", "type": "string" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~usaspending-federal-contract-awards-api/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ awardCategory: $json.awardCategory || 'contracts', naicsCodes: ($json.naicsCodes || '').split(',').map(s => s.trim()).filter(Boolean), ...($json.keywords ? { keywords: $json.keywords.split(',').map(s => s.trim()).filter(Boolean) } : {}), ...($json.recipientName ? { recipientName: $json.recipientName.trim() } : {}), ...($json.agency ? { agency: $json.agency.trim() } : {}), minAwardAmountUsd: $json.minAwardAmountUsd, daysBack: $json.daysBack, onlyNew: true, maxResults: $json.maxResults }) }}"
+      },
+      "id": "usaspending-fetch",
+      "name": "Fetch New USASpending Contract Awards ($5/1k)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 340]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items\n  .filter(i => i.json && (i.json.awardId || i.json['Award ID'] || i.json.recipient || i.json.recipientName || i.json['Recipient Name']))\n  .map(i => {\n    const a = i.json;\n    const awardId = a.awardId || a.award_id || a['Award ID'] || '';\n    const recipient = a.recipient || a.recipientName || a.recipient_name || a['Recipient Name'] || 'Unknown Prime';\n    const rawAmt = Number(a.amountUsd ?? a.awardAmountUsd ?? a.award_amount_usd ?? a.awardAmount ?? a['Award Amount']);\n    const amountUsd = Number.isFinite(rawAmt) ? rawAmt : null;\n    const amountLabel = amountUsd !== null ? '$' + amountUsd.toLocaleString('en-US', { maximumFractionDigits: 2 }) : 'N/A';\n    const agency = a.agency || a.awardingAgency || a.awarding_agency || a['Awarding Agency'] || '';\n    const subAgency = a.subAgency || a.awardingSubAgency || a.awarding_sub_agency || a['Awarding Sub Agency'] || '';\n    const awardType = a.awardType || a.contractAwardType || a.award_type || a['Contract Award Type'] || a['Award Type'] || '';\n    const startDate = a.startDate || a.start_date || a['Start Date'] || '';\n    const endDate = a.endDate || a.end_date || a['End Date'] || '';\n    const state = a.state || a.placeOfPerformanceState || a.place_of_performance_state || a['Place of Performance State Code'] || '';\n    const description = String(a.description || a.Description || '').slice(0, 260);\n    const genId = a.generatedInternalId || a.generated_internal_id || '';\n    const awardUrl = a.awardUrl || a.award_url || a.url || (genId ? `https://www.usaspending.gov/award/${encodeURIComponent(genId)}` : '');\n    const agencyLabel = subAgency && subAgency !== agency ? `${agency} (${subAgency})` : (agency || '-');\n    const slackText = [\n      `*[USASpending · ${awardId}${state ? ' · ' + state : ''}]* *${recipient}* — *${amountLabel}*`,\n      `Agency: *${agencyLabel}* | Type: ${awardType || '-'}`,\n      `Period / Recompete: *${startDate || '-'}* → *${endDate || 'Open'}*`,\n      description ? `Scope: ${description}` : '',\n      awardUrl ? `Award Details: ${awardUrl}` : ''\n    ].filter(Boolean).join('\\n');\n    return {\n      json: {\n        awardId,\n        recipient,\n        amountUsd,\n        agency,\n        subAgency,\n        awardType,\n        startDate,\n        endDate,\n        state,\n        description,\n        awardUrl,\n        slackText\n      }\n    };\n  });"
+      },
+      "id": "format-alerts",
+      "name": "Format Recompete Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (Set Apify Token)').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}"
+      },
+      "id": "slack-alert",
+      "name": "Send Alert to Slack Webhook (Enable)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1240, 240],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "USASpending_Recompete_Alerts",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-append",
+      "name": "Append to Google Sheets (Enable)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1240, 440],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Daily Schedule": {
+      "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]]
+    },
+    "Config (Set Apify Token)": {
+      "main": [[{ "node": "Fetch New USASpending Contract Awards ($5/1k)", "type": "main", "index": 0 }]]
+    },
+    "Fetch New USASpending Contract Awards ($5/1k)": {
+      "main": [[{ "node": "Format Recompete Alert", "type": "main", "index": 0 }]]
+    },
+    "Format Recompete Alert": {
+      "main": [[
+        { "node": "Send Alert to Slack Webhook (Enable)", "type": "main", "index": 0 },
+        { "node": "Append to Google Sheets (Enable)", "type": "main", "index": 0 }
+      ]]
+    }
+  }
+}

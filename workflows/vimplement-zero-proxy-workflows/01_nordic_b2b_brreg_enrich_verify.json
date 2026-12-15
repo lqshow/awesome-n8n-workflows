@@ -1,0 +1,131 @@
+{
+  "name": "Nordic B2B Pipeline: Brreg Companies + Website Enricher + Email Verifier",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Nordic B2B Lead Pipeline (Brreg + Enrich + Verify)\n**Setup (60 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify API token.\n2. Adjust `municipalityCode` (`0301` = Oslo) and `naceCode` (`62.100` = software).\n3. Click **Test workflow** — returns CEO names, verified company emails, ad pixels & mail gateways (~$0.20 per 20-company batch).\n\nActors: [Brreg](https://apify.com/vimplement/norway-brreg-company-lead-registry-scraper) · [Enricher](https://apify.com/vimplement/website-contact-pixel-tech-enricher) · [Email Verifier](https://apify.com/vimplement/b2b-email-mx-smtp-deliverability-verifier)",
+        "height": 210,
+        "width": 620,
+        "color": 5
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 40]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [200, 320]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "muni", "name": "municipalityCode", "value": "0301", "type": "string" },
+            { "id": "nace", "name": "naceCode", "value": "62.100", "type": "string" },
+            { "id": "maxc", "name": "maxCompanies", "value": 20, "type": "number" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [420, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~norway-brreg-company-lead-registry-scraper/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ municipalityCodes: [$json.municipalityCode], naceCodes: [$json.naceCode], orgForms: ['AS'], minEmployees: 10, excludeBankrupt: true, includeLeadership: true, maxCompanies: $json.maxCompanies }) }}"
+      },
+      "id": "brreg-fetch",
+      "name": "1. Fetch Oslo Companies & CEOs (Brreg)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const domains = items.map(i => i.json.website).filter(Boolean);\nreturn [{ json: { domains } }];"
+      },
+      "id": "collect-domains",
+      "name": "Collect Websites",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~website-contact-pixel-tech-enricher/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ domains: $json.domains, maxPagesPerDomain: 3 }) }}"
+      },
+      "id": "enrich-domains",
+      "name": "2. Enrich Contacts, Pixels & Tech",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1140, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const emails = [...new Set(items.flatMap(i => i.json.emails || []))];\nreturn [{ json: { emails, validOnly: true } }];"
+      },
+      "id": "collect-emails",
+      "name": "Collect Unique Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1380, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~b2b-email-mx-smtp-deliverability-verifier/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "verify-emails",
+      "name": "3. Verify MX, SPF, DMARC & Gateway",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1620, 320]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": { "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]] },
+    "Config (Set Apify Token)": { "main": [[{ "node": "1. Fetch Oslo Companies & CEOs (Brreg)", "type": "main", "index": 0 }]] },
+    "1. Fetch Oslo Companies & CEOs (Brreg)": { "main": [[{ "node": "Collect Websites", "type": "main", "index": 0 }]] },
+    "Collect Websites": { "main": [[{ "node": "2. Enrich Contacts, Pixels & Tech", "type": "main", "index": 0 }]] },
+    "2. Enrich Contacts, Pixels & Tech": { "main": [[{ "node": "Collect Unique Emails", "type": "main", "index": 0 }]] },
+    "Collect Unique Emails": { "main": [[{ "node": "3. Verify MX, SPF, DMARC & Gateway", "type": "main", "index": 0 }]] }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "name": "Zero-Browser Technical Docs to 500-Token RAG Chunks (llms.txt)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Zero-Browser Docs to 500-Token RAG Chunks ($2/1k)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Set `startUrl` to any docs site (Mintlify, Docusaurus, MkDocs, ReadTheDocs).\n3. Pipe **Explode Heading-Aware RAG Chunks** into Pinecone, Qdrant, or Supabase Vector Store.\n\nActor: [Website & Docs to LLM Markdown RAG Crawler](https://apify.com/vimplement/website-to-llm-markdown-rag-crawler) (~2s per run, no Playwright).",
+        "height": 200,
+        "width": 580,
+        "color": 6
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 40]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [200, 320]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "url", "name": "startUrl", "value": "https://modelcontextprotocol.io/introduction", "type": "string" },
+            { "id": "maxp", "name": "maxPages", "value": 25, "type": "number" },
+            { "id": "ctok", "name": "chunkMaxTokens", "value": 500, "type": "number" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [420, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~website-to-llm-markdown-rag-crawler/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ startUrls: [$json.startUrl], crawlMode: 'auto', maxPages: $json.maxPages, includeFrontmatter: true, chunkMaxTokens: $json.chunkMaxTokens }) }}"
+      },
+      "id": "rag-crawl",
+      "name": "Crawl Docs via llms.txt ($2/1k)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const item of items) {\n  for (const ch of (item.json.chunks || [])) {\n    out.push({ json: { url: item.json.url, title: item.json.title, ...ch } });\n  }\n}\nreturn out;"
+      },
+      "id": "explode-chunks",
+      "name": "Explode Heading-Aware RAG Chunks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [940, 320]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": { "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]] },
+    "Config (Set Apify Token)": { "main": [[{ "node": "Crawl Docs via llms.txt ($2/1k)", "type": "main", "index": 0 }]] },
+    "Crawl Docs via llms.txt ($2/1k)": { "main": [[{ "node": "Explode Heading-Aware RAG Chunks", "type": "main", "index": 0 }]] }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "name": "Daily ATS Career Site Hiring Signal Monitor (19 Platforms)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily Career Site & ATS Hiring Signal Monitor ($2/1k jobs)\n**Setup (30 seconds):**\n1. Open **Config (Set Apify Token)** and replace `YOUR_APIFY_TOKEN` with your Apify token.\n2. Edit `companyUrls` (any Workday, Greenhouse, Lever, Ashby, Teamtailor, or careers page URL).\n3. `onlyNewJobs: true` delivers only newly posted jobs each morning to Slack/CRM.\n\nActor: [Career Site & ATS Jobs Scraper API](https://apify.com/vimplement/career-site-jobs).",
+        "height": 200,
+        "width": 600,
+        "color": 4
+      },
+      "id": "note-setup",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 40]
+    },
+    {
+      "parameters": { "rule": { "interval": [{ "field": "days", "daysInterval": 1 }] } },
+      "id": "daily-trigger",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 320]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "tok", "name": "apifyToken", "value": "YOUR_APIFY_TOKEN", "type": "string" },
+            { "id": "urls", "name": "companyUrls", "value": "https://boards.greenhouse.io/figma,https://jobs.ashbyhq.com/linear", "type": "string" },
+            { "id": "kw", "name": "titleKeyword", "value": "engineer", "type": "string" }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Config (Set Apify Token)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [420, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/vimplement~career-site-jobs/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $('Config (Set Apify Token)').first().json.apifyToken }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ startUrls: $json.companyUrls.split(',').map(u => ({ url: u.trim() })).filter(x => x.url), titleKeywords: [$json.titleKeyword], onlyNewJobs: true, monitoringId: 'n8n-daily-hiring', maxJobsPerCompany: 15 }) }}"
+      },
+      "id": "ats-scrape",
+      "name": "Fetch New ATS Job Postings ($2/1k)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 320]
+    }
+  ],
+  "connections": {
+    "Daily Schedule": { "main": [[{ "node": "Config (Set Apify Token)", "type": "main", "index": 0 }]] },
+    "Config (Set Apify Token)": { "main": [[{ "node": "Fetch New ATS Job Postings ($2/1k)", "type": "main", "index": 0 }]] }
+  }
+}
