@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### 📊 [AURELIA B2B & E-Commerce Signal Monitors](./workflows/aurelia-b2b-ecommerce-signal-monitors/)
+
+Three built-in-node n8n workflows tracking Shopify competitor price/stock drift, daily ATS hiring velocity & tech stack digests, and GDPR-safe B2B domain enrichment. Includes [curl webhook & CLI demos](./workflows/aurelia-b2b-ecommerce-signal-monitors/DEMO.md).
+
+**Key Features**: Built-in n8n nodes only (`httpRequest`, `if`, `code`, `googleSheets`, `stickyNote`), `httpQueryAuth` credential ready (zero `$env.*`), live interactive open-data benchmarks
+
+**Tech Stack**: n8n built-in nodes + [AURELIA Apify Actors / MIT MCP Servers](https://github.com/tuan10208-prog/shopify-products-price-drift-mcp) + Slack / Discord / Telegram / Google Sheets.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:

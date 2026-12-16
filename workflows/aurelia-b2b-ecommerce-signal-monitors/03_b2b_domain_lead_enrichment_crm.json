@@ -1,0 +1,256 @@
+{
+  "name": "B2B Domain Lead & Tech Stack Enrichment to CRM (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## B2B Domain Lead & Tech Stack Enrichment to CRM\n\n### How it works\nTriggered manually or via Webhook `POST { \"domains\": [\"acme.com\"] }`, this workflow calls **AURELIA B2B Domain Lead Enricher MCP** to collect GDPR-safe role emails, social links, DNS-over-HTTPS MX/SPF/DMARC email posture, `llms.txt` readiness, detected ATS hiring links, and 150+ tech-stack fingerprints, then routes clean lead objects to your CRM webhook or Google Sheet.\n\n### Setup\n1. Create an n8n **Query Auth** credential (`Name: token`, `Value: your Apify API token`) and attach it to **Run B2B Domain Enricher (Apify)**.\n2. Replace `REPLACE_WITH_YOUR_WEBHOOK` in **Send to HubSpot / CRM Webhook** (or enable Google Sheets and connect OAuth2 + Spreadsheet ID).\n\n### Customization\nSet `includePersonalEmails: true` only when you have a verified lawful basis; default `false` keeps extraction strictly role-email safe.",
+        "height": 420,
+        "width": 520,
+        "color": 5
+      },
+      "id": "b2b10001-0001-4000-8000-000000000101",
+      "name": "Workflow Overview & Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -360,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Step 1-2: Enrich & Route\nResolves company DNS/HTTP buying signals and flattens fields for CRM or spreadsheet ingestion.",
+        "height": 180,
+        "width": 440,
+        "color": 4
+      },
+      "id": "b2b10001-0001-4000-8000-000000000102",
+      "name": "Step Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        420,
+        60
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "b2b10001-0001-4000-8000-000000000001",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "b2b-lead-enrichment",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "b2b10001-0001-4000-8000-000000000002",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        400
+      ],
+      "webhookId": "b2b-domain-lead-enrichment-crm"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/aurelia-labs~b2b-domain-lead-enricher-mcp/run-sync-get-dataset-items",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ domains: ($json.body && Array.isArray($json.body.domains) && $json.body.domains.length) ? $json.body.domains : (Array.isArray($json.domains) && $json.domains.length ? $json.domains : [\"linear.app\", \"posthog.com\", \"fly.io\"]), includePersonalEmails: ($json.body && typeof $json.body.includePersonalEmails === \"boolean\") ? $json.body.includePersonalEmails : false }) }}",
+        "options": {
+          "timeout": 300000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth"
+      },
+      "id": "b2b10001-0001-4000-8000-000000000003",
+      "name": "Run B2B Domain Enricher (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ],
+      "notesInFlow": true,
+      "notes": "Accepts POST { \"domains\": [\"acme.com\"], \"includePersonalEmails\": false } from Webhook or falls back to sample domains on Manual Trigger."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-status-enriched",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "enriched",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "cond-status-dns-only",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "partial_dns_only",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        }
+      },
+      "id": "b2b10001-0001-4000-8000-000000000004",
+      "name": "Filter Enriched or DNS Leads",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(({ json }) => {\n  const roleEmails = Array.isArray(json.roleEmails) ? json.roleEmails : [];\n  const personalEmails = Array.isArray(json.personalEmails) ? json.personalEmails : [];\n  const phones = Array.isArray(json.phones) ? json.phones : [];\n  const techStack = Array.isArray(json.techStack) ? json.techStack : [];\n  const social = json.socialLinks && typeof json.socialLinks === 'object' ? json.socialLinks : {};\n  const dns = json.dnsSignals && typeof json.dnsSignals === 'object' ? json.dnsSignals : {};\n  const buying = json.buyingSignals && typeof json.buyingSignals === 'object' ? json.buyingSignals : {};\n\n  const firstSocial = (key) => (Array.isArray(social[key]) && social[key].length ? social[key][0] : '');\n\n  return {\n    json: {\n      domain: json.domain || '',\n      final_url: json.finalUrl || '',\n      company_name: json.companyName || json.domain || '',\n      status: json.status || '',\n      charged: Boolean(json.charged),\n      primary_role_email: roleEmails[0] || '',\n      role_emails: roleEmails.join(', '),\n      personal_emails: personalEmails.join(', '),\n      redacted_personal_email_count: Number(json.redactedPersonalEmailCount || 0),\n      phones: phones.join(', '),\n      linkedin_url: firstSocial('linkedin'),\n      github_url: firstSocial('github'),\n      x_url: firstSocial('x'),\n      youtube_url: firstSocial('youtube'),\n      email_provider: dns.emailProvider || 'none',\n      dmarc_policy: dns.dmarcPolicy || 'missing',\n      has_spf: Boolean(buying.hasSpf),\n      has_dmarc: Boolean(buying.hasDmarc),\n      tech_stack: techStack.join(', '),\n      tech_stack_count: techStack.length,\n      is_hiring: Boolean(buying.isHiring),\n      ats_provider: buying.atsProvider || '',\n      ats_board_url: buying.detectedAtsBoardUrl || '',\n      is_shopify_store: Boolean(buying.isShopifyStore),\n      has_llms_txt: Boolean(buying.hasLlmsTxt),\n      has_security_txt: Boolean(buying.hasSecurityTxt),\n      pages_crawled: Number(json.pagesCrawled || 0),\n      elapsed_secs: Number(json.elapsedSecs || 0)\n    }\n  };\n});"
+      },
+      "id": "b2b10001-0001-4000-8000-000000000005",
+      "name": "Format Contact & Tech Stack Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hooks.example.com/services/REPLACE_WITH_YOUR_CRM_WEBHOOK",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "b2b10001-0001-4000-8000-000000000006",
+      "name": "Send to HubSpot / CRM Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Enriched_Leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "b2b10001-0001-4000-8000-000000000007",
+      "name": "Append to Google Sheets (Optional)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1180,
+        380
+      ],
+      "disabled": true,
+      "notesInFlow": true,
+      "notes": "Connect your Google Sheets OAuth2 credential, set Spreadsheet ID, and enable this node to log enriched leads."
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Run B2B Domain Enricher (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Run B2B Domain Enricher (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run B2B Domain Enricher (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Filter Enriched or DNS Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Enriched or DNS Leads": {
+      "main": [
+        [
+          {
+            "node": "Format Contact & Tech Stack Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Contact & Tech Stack Fields": {
+      "main": [
+        [
+          {
+            "node": "Send to HubSpot / CRM Webhook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Append to Google Sheets (Optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
