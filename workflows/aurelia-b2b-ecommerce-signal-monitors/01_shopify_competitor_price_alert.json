@@ -1,0 +1,227 @@
+{
+  "name": "Shopify Competitor Price & Stock Drift Alert (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Shopify Competitor Price & Stock Drift Alert\n\n### How it works\nEvery 6 hours, this workflow triggers the **AURELIA Shopify Products & Price Drift MCP** Apify Actor (`onlyChanges: true`) to scan your tracked competitor Shopify storefronts via pure HTTP (no browser overhead). Whenever any product price, compare-at markdown, or variant stock availability changes compared to the previous baseline, it filters true `product_drift` records, formats a compact SKU change summary, and alerts your Slack (or optional Telegram) channel.\n\n### Setup\n1. Create an n8n **Query Auth** credential (`Name: token`, `Value: your Apify API token`) and attach it to **Run Shopify Drift Monitor (Apify)**.\n2. Replace `REPLACE_WITH_YOUR_WEBHOOK` in **Send Slack Price/Stock Alert** (or enable Telegram and fill your bot token + chat ID).\n3. Run once with `baselineOnly: true` to seed your snapshot, then leave `onlyChanges: true` on schedule.\n\n### Customization\nEdit `storeUrl` / `storeUrls` inside the HTTP Request body to track multiple competitor DTC brands simultaneously.",
+        "height": 420,
+        "width": 520,
+        "color": 5
+      },
+      "id": "d4a10001-0001-4000-8000-000000000101",
+      "name": "Workflow Overview & Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -360,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Step 1-2: Poll & Filter\nQueries pure-HTTP Shopify catalog diffs and keeps only verified `product_drift` items.",
+        "height": 180,
+        "width": 440,
+        "color": 4
+      },
+      "id": "d4a10001-0001-4000-8000-000000000102",
+      "name": "Step Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        420,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "d4a10001-0001-4000-8000-000000000001",
+      "name": "Every 6 Hours Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/aurelia-labs~shopify-products-price-drift-mcp/run-sync-get-dataset-items",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"storeUrl\": \"https://www.allbirds.com\",\n  \"storeUrls\": [],\n  \"onlyChanges\": true,\n  \"monitorKey\": \"n8n-competitor-price-watch\",\n  \"baselineOnly\": false,\n  \"includeBodyHtml\": false\n}",
+        "options": {
+          "timeout": 300000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth"
+      },
+      "id": "d4a10001-0001-4000-8000-000000000002",
+      "name": "Run Shopify Drift Monitor (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ],
+      "notesInFlow": true,
+      "notes": "Seed your baseline once with baselineOnly: true (or onlyChanges: false), then keep onlyChanges: true for $0.005/store + $0.0008/changed-product drift alerts."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-record-type-drift",
+              "leftValue": "={{ $json.record_type }}",
+              "rightValue": "product_drift",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "cond-has-variant-changes",
+              "leftValue": "={{ Array.isArray($json.variant_changes) && $json.variant_changes.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "d4a10001-0001-4000-8000-000000000003",
+      "name": "Filter Price or Stock Changes",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nreturn items.map(({ json }) => {\n  const changes = Array.isArray(json.variant_changes) ? json.variant_changes : [];\n  const summary = Array.isArray(json.change_summary) ? json.change_summary.join(', ') : 'drift';\n  const lines = changes.slice(0, 8).map((vc) => {\n    const parts = [];\n    if (vc.old_price !== vc.new_price) {\n      parts.push(`price ${vc.old_price ?? 'n/a'} -> ${vc.new_price ?? 'n/a'}`);\n    }\n    if (vc.old_compare_at_price !== vc.new_compare_at_price) {\n      parts.push(`compare_at ${vc.old_compare_at_price || 'none'} -> ${vc.new_compare_at_price || 'none'}`);\n    }\n    if (vc.old_available !== vc.new_available) {\n      parts.push(`available ${String(vc.old_available)} -> ${String(vc.new_available)}`);\n    }\n    if (!parts.length && Array.isArray(vc.change_types)) {\n      parts.push(vc.change_types.join(', '));\n    }\n    return `• ${vc.variant_title || vc.variant_id}: ${parts.join(' | ')}`;\n  });\n  if (changes.length > 8) {\n    lines.push(`• ...and ${changes.length - 8} more variant(s)`);\n  }\n  const store = json.store_domain || 'shopify-store';\n  const title = json.title || json.handle || json.product_id || 'Product';\n  const url = json.product_url || `https://${store}`;\n  const slackText = [\n    `*Shopify Drift Alert (${store})*`,\n    `*Product:* <${url}|${title}>`,\n    '*Changes:* `' + summary + '`',\n    ...lines\n  ].join('\\n');\n  const telegramText = [\n    `Shopify Drift Alert (${store})`,\n    `Product: ${title}`,\n    `URL: ${url}`,\n    `Changes: ${summary}`,\n    ...lines\n  ].join('\\n');\n  return {\n    json: {\n      store_domain: store,\n      product_id: json.product_id,\n      title,\n      product_url: url,\n      change_summary: summary,\n      variant_changes_count: changes.length,\n      detected_at: json.detected_at,\n      slack_text: slackText,\n      telegram_text: telegramText\n    }\n  };\n});"
+      },
+      "id": "d4a10001-0001-4000-8000-000000000004",
+      "name": "Format Drift Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hooks.slack.com/services/REPLACE_WITH_YOUR_WEBHOOK",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slack_text }) }}",
+        "options": {}
+      },
+      "id": "d4a10001-0001-4000-8000-000000000005",
+      "name": "Send Slack Price/Stock Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/botREPLACE_WITH_BOT_TOKEN/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: 'REPLACE_WITH_CHAT_ID', text: $json.telegram_text, disable_web_page_preview: true }) }}",
+        "options": {}
+      },
+      "id": "d4a10001-0001-4000-8000-000000000006",
+      "name": "Send Telegram Alert (Optional)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        380
+      ],
+      "disabled": true,
+      "notesInFlow": true,
+      "notes": "Enable this node and set bot token + chat_id placeholders to send alerts to Telegram."
+    }
+  ],
+  "connections": {
+    "Every 6 Hours Schedule": {
+      "main": [
+        [
+          {
+            "node": "Run Shopify Drift Monitor (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Shopify Drift Monitor (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Filter Price or Stock Changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Price or Stock Changes": {
+      "main": [
+        [
+          {
+            "node": "Format Drift Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Drift Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Price/Stock Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Telegram Alert (Optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,219 @@
+{
+  "name": "Daily ATS Hiring Signals & Tech Stack Slack/Discord Digest (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily ATS Hiring Signals & Tech Stack Digest\n\n### How it works\nEvery morning at 09:00, this workflow polls **AURELIA ATS Hiring Signals & Tech Stack Radar** across Greenhouse, Lever (US/EU), Ashby, SmartRecruiters, Workable, and Workday CXS (`onlyNewJobs: true`). It separates PII-scrubbed new job openings from per-company hiring velocity and engineering tech stack counts, builds a clean Slack/Discord digest, and posts updates only when new roles appear.\n\n### Setup\n1. Create an n8n **Query Auth** credential (`Name: token`, `Value: your Apify API token`) and attach it to **Run ATS Hiring Signals (onlyNewJobs)**.\n2. Replace `REPLACE_WITH_YOUR_WEBHOOK` in **Send Slack Digest** (or enable Discord and paste your webhook URL).\n3. Run once with `baselineOnly: true` if you want to skip already-open jobs before tracking daily net-new roles.\n\n### Customization\nUpdate the `companies` array with target slugs or direct board URLs (such as `stripe`, `linear`, or `https://jobs.lever.co/palantir`).",
+        "height": 420,
+        "width": 520,
+        "color": 5
+      },
+      "id": "ats10001-0001-4000-8000-000000000101",
+      "name": "Workflow Overview & Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -360,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Step 1-2: Extract & Digest\nPulls normalized net-new openings and builds Slack + Discord summaries without raw PII.",
+        "height": 180,
+        "width": 440,
+        "color": 4
+      },
+      "id": "ats10001-0001-4000-8000-000000000102",
+      "name": "Step Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        420,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "ats10001-0001-4000-8000-000000000001",
+      "name": "Daily 09:00 Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/aurelia-labs~ats-hiring-signals-mcp/run-sync-get-dataset-items",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"companies\": [\n    \"stripe\",\n    \"linear\",\n    \"https://jobs.lever.co/palantir\"\n  ],\n  \"onlyNewJobs\": true,\n  \"maxJobsPerCompany\": 25,\n  \"includeHiringSignals\": true,\n  \"includeWorkableDetails\": true,\n  \"baselineOnly\": false,\n  \"monitorKey\": \"n8n-daily-hiring-digest\"\n}",
+        "options": {
+          "timeout": 300000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth"
+      },
+      "id": "ats10001-0001-4000-8000-000000000002",
+      "name": "Run ATS Hiring Signals (onlyNewJobs)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ],
+      "notesInFlow": true,
+      "notes": "Set baselineOnly: true once if you want to skip existing open roles before daily onlyNewJobs: true alerts."
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map((item) => item.json || {});\nconst jobs = rows.filter((r) => r.record_type === 'job');\nconst signals = rows.filter((r) => r.record_type === 'company_signal');\n\nif (!jobs.length && !signals.length) {\n  return [{\n    json: {\n      has_updates: false,\n      jobs_count: 0,\n      companies_count: 0,\n      slack_text: '',\n      discord_content: ''\n    }\n  }];\n}\n\nconst signalLines = signals.map((sig) => {\n  const topTech = Array.isArray(sig.top_tech_stack)\n    ? sig.top_tech_stack.slice(0, 5).map((t) => `${t.technology} (${t.mentions})`).join(', ')\n    : '';\n  const label = sig.company || sig.board_slug || 'Company';\n  const newCnt = sig.new_jobs_count ?? sig.extracted_jobs_count ?? 0;\n  return `• *${label}* (${sig.ats_provider}): ${newCnt} new / ${sig.total_open_roles ?? 0} total open${topTech ? ` — Stack: ${topTech}` : ''}`;\n});\n\nconst jobLines = jobs.slice(0, 15).map((job) => {\n  const company = job.company || job.board_slug || 'Company';\n  const title = job.title || 'Untitled role';\n  const loc = job.location || job.workplace_type || 'Unspecified';\n  const comp = job.compensation && job.compensation.summary ? ` | ${job.compensation.summary}` : '';\n  const stack = Array.isArray(job.tech_stack) && job.tech_stack.length ? ` [${job.tech_stack.slice(0, 4).join(', ')}]` : '';\n  const link = job.source_url || job.apply_url || '';\n  return link\n    ? `• *${company}* — <${link}|${title}> (${loc}${comp})${stack}`\n    : `• *${company}* — ${title} (${loc}${comp})${stack}`;\n});\n\nif (jobs.length > 15) {\n  jobLines.push(`• ...and ${jobs.length - 15} additional new role(s) in Apify dataset.`);\n}\n\nconst header = `Daily ATS Hiring Digest: ${jobs.length} new job(s) across ${signals.length || 'monitored'} company board(s)`;\nconst slackSections = [`*${header}*`];\nif (signalLines.length) {\n  slackSections.push('*Company Signals*\\n' + signalLines.join('\\n'));\n}\nif (jobLines.length) {\n  slackSections.push('*New Roles*\\n' + jobLines.join('\\n'));\n}\nconst slackText = slackSections.join('\\n\\n');\n\nconst discordLines = jobs.slice(0, 10).map((job) => {\n  const company = job.company || job.board_slug || 'Company';\n  const title = job.title || 'Untitled role';\n  const loc = job.location || job.workplace_type || 'Unspecified';\n  const link = job.source_url || job.apply_url || '';\n  return `• **${company}** — ${title} (${loc})${link ? ` <${link}>` : ''}`;\n});\nconst discordContent = (`**${header}**\\n` + signalLines.map((s) => s.replace(/\\*/g, '**')).join('\\n') + '\\n' + discordLines.join('\\n')).slice(0, 1950);\n\nreturn [{\n  json: {\n    has_updates: true,\n    jobs_count: jobs.length,\n    companies_count: signals.length,\n    slack_text: slackText,\n    discord_content: discordContent\n  }\n}];"
+      },
+      "id": "ats10001-0001-4000-8000-000000000003",
+      "name": "Build Daily Hiring Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-updates",
+              "leftValue": "={{ $json.has_updates }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "ats10001-0001-4000-8000-000000000004",
+      "name": "Has New Jobs or Signals?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        940,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hooks.slack.com/services/REPLACE_WITH_YOUR_WEBHOOK",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slack_text }) }}",
+        "options": {}
+      },
+      "id": "ats10001-0001-4000-8000-000000000005",
+      "name": "Send Slack Digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://discord.com/api/webhooks/REPLACE_WITH_YOUR_WEBHOOK",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.discord_content }) }}",
+        "options": {}
+      },
+      "id": "ats10001-0001-4000-8000-000000000006",
+      "name": "Send Discord Digest (Optional)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        380
+      ],
+      "disabled": true,
+      "notesInFlow": true,
+      "notes": "Enable this node and set your Discord webhook URL to post the daily digest to Discord."
+    }
+  ],
+  "connections": {
+    "Daily 09:00 Schedule": {
+      "main": [
+        [
+          {
+            "node": "Run ATS Hiring Signals (onlyNewJobs)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run ATS Hiring Signals (onlyNewJobs)": {
+      "main": [
+        [
+          {
+            "node": "Build Daily Hiring Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Daily Hiring Digest": {
+      "main": [
+        [
+          {
+            "node": "Has New Jobs or Signals?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has New Jobs or Signals?": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Digest",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Discord Digest (Optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
