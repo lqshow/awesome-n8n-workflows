@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### 📄 [Webhook Invoice JSON to Branded PDF Pipeline](./workflows/onyxcine-invoice-pdf-pipeline/)
+
+Receive an order or invoice JSON payload via webhook, normalize line items and totals, validate currency and subtotal math, render a branded invoice PDF via [Onyxcine PDF](https://onyxcine.com/pdf), and respond with either the PDF binary or structured error JSON.
+
+**Key Features**: Built-in n8n nodes only (Webhook, Code, IF, HTTP Request, Respond to Webhook), automated currency and subtotal validation, zero Puppeteer or Chromium setup
+
+**Tech Stack**: n8n built-in nodes + [Onyxcine PDF API](https://onyxcine.com/pdf) (`httpBearerAuth` credential). Official MCP & workflow repo at [THANGHYPER/onyxcine-pdf-mcp](https://github.com/THANGHYPER/onyxcine-pdf-mcp).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
