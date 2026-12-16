@@ -1,0 +1,95 @@
+{
+  "id": "pgRefK84u3mN71Tp",
+  "name": "Check invoice references across two PDF pages",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        160
+      ],
+      "id": "5d02546b-3b5b-56a1-b966-63c3ed9d683f",
+      "name": "Run sample"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://pdfops.dev/api/find-text",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"pdf_url\": \"https://pdfops.dev/n8n/sample-invoice.pdf\",\n  \"query\": \"INV-[0-9]+\",\n  \"regex\": true,\n  \"whole_word\": true,\n  \"case_sensitive\": true\n}",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        245,
+        160
+      ],
+      "id": "9ecfc03d-01ce-564c-807e-2adf1ecb675f",
+      "name": "Find invoice references"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// One two-page packet per input item. Never approve a payment from this check.\nconst result = $json;\nfunction review(reason) {\n  return { json: { status: 'review', reason } };\n}\nif (result.truncated !== false || result.nextPage !== null) {\n  return review('Search was incomplete');\n}\nif (result.pagesScanned !== 2) return review('Expected a two-page packet');\nif (!Array.isArray(result.pagesWithoutText) || result.pagesWithoutText.length) {\n  return review('Check for a scan or missing text layer');\n}\nconst hits = result.hits;\nif (!Array.isArray(hits) || result.count !== hits.length ||\n    hits.some(h => !h || ![1, 2].includes(h.page) ||\n      typeof h.text !== 'string' || !/^INV-[0-9]{4}$/.test(h.text))) {\n  return review('Unexpected search result or reference format');\n}\nconst byPage = [1, 2].map(page => hits.filter(h => h.page === page));\nif (byPage.some(group => group.length !== 1)) {\n  return review('Expected one invoice reference on each page');\n}\nconst reference = byPage[0][0].text;\nif (reference !== byPage[1][0].text) return review('The page references differ');\nreturn { json: { status: 'match', reference, pages: [1, 2] } };\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        515,
+        160
+      ],
+      "id": "57fbb246-d05b-5f9e-94d1-3e141786c748",
+      "name": "Compare the two pages"
+    },
+    {
+      "parameters": {
+        "content": "## Does the payment page belong to this invoice?\nRun the workflow, then open **Compare the two pages**. The sample should return **match** with INV-2041. Two hits on the same page must go to **review**.\n\nThis example sends a public fictional PDF URL to the hosted PDFops API. No key is needed within the shared trial limit. Keep private files out of this demo. A match checks references only.",
+        "height": 225,
+        "width": 800,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -55,
+        -120
+      ],
+      "id": "180a5925-0c83-5a24-9290-75c585d53350",
+      "name": "What to check"
+    }
+  ],
+  "connections": {
+    "Run sample": {
+      "main": [
+        [
+          {
+            "node": "Find invoice references",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find invoice references": {
+      "main": [
+        [
+          {
+            "node": "Compare the two pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

@@ -62,6 +62,12 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### 📄 [Invoice Page Check](./workflows/invoice-page-check/)
+
+Check whether an invoice and its payment terms carry the same reference. The demo shows how two hits on one page can fool a file-wide count.
+
+**Tech Stack** · n8n built-in nodes, JavaScript and the hosted PDFops text search API.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
