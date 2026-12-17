@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [PackOpt 3D Cartonization & EU PPWR Void Check](./workflows/packopt-3d-cartonization/)
+
+Webhook-driven 3D box packing, carrier dimensional-weight cost comparison, and EU PPWR Article 24 (`<=50%` empty-space) compliance branching workflow using built-in n8n nodes only. Includes [curl webhook tests and verified JSON output](./workflows/packopt-3d-cartonization/DEMO.md).
+
+**Key Features**: Built-in n8n nodes only, zero-credential smoke testing, sub-millisecond Rust 3D bin-packing, EU PPWR `<=50%` void-ratio routing branch, deterministic JSON webhook response
+
+**Tech Stack**: n8n built-in nodes + [PackOpt REST API](https://packopt.xyz/openapi.json) (free public smoke-test tier + paid commercial tiers; MIT-licensed upstream examples at [bittee/packopt-api-examples](https://github.com/bittee/packopt-api-examples)).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:

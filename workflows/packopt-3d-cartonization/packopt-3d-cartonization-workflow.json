@@ -1,0 +1,230 @@
+{
+  "name": "PackOpt 3D Cartonization & EU PPWR Void Check",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "packopt-order",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Order Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "packopt-order-webhook"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://packopt.xyz/api/v1/pack",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ order: $json.body.order || { order_id: 'N8N-DEMO-1', zone: 5, current_carton_code: 'US-181412', items: [{ sku: 'MUG-01', name: 'Ceramic Mug', length_mm: 115, width_mm: 115, height_mm: 110, weight_g: 430, quantity: 2 }, { sku: 'COFFEE-1LB', name: 'Coffee Bag', length_mm: 220, width_mm: 130, height_mm: 85, weight_g: 480, quantity: 1 }] }, region: $json.body.region || 'us' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "PackOpt 3D Pack API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "optimal_cartons",
+              "value": "={{ ($json.optimal_boxes || []).map(b => b.carton.code) }}",
+              "type": "array"
+            },
+            {
+              "id": "f2",
+              "name": "net_savings_usd",
+              "value": "={{ Number((($json.net_savings_cents || 0) / 100).toFixed(2)) }}",
+              "type": "number"
+            },
+            {
+              "id": "f3",
+              "name": "net_savings_pct",
+              "value": "={{ $json.net_savings_pct }}",
+              "type": "number"
+            },
+            {
+              "id": "f4",
+              "name": "ppwr_compliant",
+              "value": "={{ $json.ppwr_compliant }}",
+              "type": "boolean"
+            },
+            {
+              "id": "f5",
+              "name": "ppwr_max_empty_space_pct",
+              "value": "={{ $json.ppwr_max_empty_space_pct }}",
+              "type": "number"
+            },
+            {
+              "id": "f6",
+              "name": "solver_time_us",
+              "value": "={{ $json.solver_time_us }}",
+              "type": "number"
+            },
+            {
+              "id": "f7",
+              "name": "recommendation_summary",
+              "value": "={{ $json.recommendation_summary }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Format Cartonization Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [760, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ppwr_compliant }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "EU PPWR Art. 24 Compliant?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'COMPLIANT', ...$json }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Respond Compliant",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1260, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'PPWR_VOID_WARNING', ...$json }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Respond Void Warning",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1260, 420]
+    }
+  ],
+  "connections": {
+    "Order Webhook": {
+      "main": [
+        [
+          {
+            "node": "PackOpt 3D Pack API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PackOpt 3D Pack API": {
+      "main": [
+        [
+          {
+            "node": "Format Cartonization Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Cartonization Summary": {
+      "main": [
+        [
+          {
+            "node": "EU PPWR Art. 24 Compliant?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "EU PPWR Art. 24 Compliant?": {
+      "main": [
+        [
+          {
+            "node": "Respond Compliant",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Void Warning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [
+    {
+      "name": "packopt"
+    },
+    {
+      "name": "logistics"
+    },
+    {
+      "name": "3d-bin-packing"
+    }
+  ]
+}
