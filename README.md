@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Shopify Flash-Sale & SEC EDGAR XBRL Alert Starters](./workflows/shopify-sec-edgar-xbrl-alerts/)
+
+Two zero-Puppeteer n8n starter workflows monitoring competitor Shopify SKU markdowns (`>= 15%`) and official SEC EDGAR `10-K`/`10-Q`/`8-K` US-GAAP XBRL filings via a single `HTTP Request` node. Includes [verified sample JSON payloads and Slack alert outputs](./workflows/shopify-sec-edgar-xbrl-alerts/DEMO.md).
+
+**Key Features**: Built-in n8n nodes only, `$env.*` secret hygiene, multi-currency USD price normalization, structured US-GAAP XBRL extraction
+
+**Tech Stack**: n8n built-in nodes + Apify Sync REST API (`$5/mo` free tier available) + Slack Incoming Webhooks. MIT-licensed MCP companion at [yy3350008-lgtm/apify-b2b-rag-mcp-server](https://github.com/yy3350008-lgtm/apify-b2b-rag-mcp-server).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
