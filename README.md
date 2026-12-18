@@ -62,6 +62,12 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Compare two CRM follow-up queues](./workflows/crm-queue-comparison/)
+
+Check a workflow migration against the original demo requests. Both task counts match, but one request goes missing and both queues keep a task after a reply. [Try the offline demo](./workflows/crm-queue-comparison/#offline-demo).
+
+**Tech Stack**: n8n built-in nodes only. No credentials, external calls or CRM required. This example retains CC BY 4.0.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
