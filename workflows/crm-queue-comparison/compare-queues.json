@@ -1,0 +1,122 @@
+{
+  "name": "Five CRM tasks on each side",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e5fffc31-f001-48a0-8f93-4aabb85ae101",
+      "name": "Run example",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"snapshot\": \"demo-1\",\n  \"requests\": [\n    {\n      \"request\": \"D41\",\n      \"team\": \"West\",\n      \"replied\": false\n    },\n    {\n      \"request\": \"D42\",\n      \"team\": \"East\",\n      \"replied\": false\n    },\n    {\n      \"request\": \"D43\",\n      \"team\": \"East\",\n      \"replied\": false\n    },\n    {\n      \"request\": \"D44\",\n      \"team\": \"West\",\n      \"replied\": false\n    },\n    {\n      \"request\": \"D45\",\n      \"team\": \"West\",\n      \"replied\": true\n    }\n  ],\n  \"before\": {\n    \"snapshot\": \"demo-1\",\n    \"complete\": true,\n    \"tasks\": [\n      {\n        \"id\": \"M1\",\n        \"request\": \"D41\",\n        \"team\": \"West\"\n      },\n      {\n        \"id\": \"M2\",\n        \"request\": \"D42\",\n        \"team\": \"East\"\n      },\n      {\n        \"id\": \"M3\",\n        \"request\": \"D43\",\n        \"team\": \"East\"\n      },\n      {\n        \"id\": \"M4\",\n        \"request\": \"D44\",\n        \"team\": \"West\"\n      },\n      {\n        \"id\": \"M5\",\n        \"request\": \"D45\",\n        \"team\": \"West\"\n      }\n    ]\n  },\n  \"after\": {\n    \"snapshot\": \"demo-1\",\n    \"complete\": true,\n    \"tasks\": [\n      {\n        \"id\": \"N3\",\n        \"request\": \"D43\",\n        \"team\": \"East\"\n      },\n      {\n        \"id\": \"N4\",\n        \"request\": \"D44\",\n        \"team\": \"East\"\n      },\n      {\n        \"id\": \"N5\",\n        \"request\": \"D45\",\n        \"team\": \"West\"\n      },\n      {\n        \"id\": \"N1\",\n        \"request\": \"D41\",\n        \"team\": \"West\"\n      },\n      {\n        \"id\": \"N2\",\n        \"request\": \"D43\",\n        \"team\": \"East\"\n      }\n    ]\n  }\n}",
+        "options": {}
+      },
+      "id": "6fc14625-19f1-40cc-bc34-df9f3c38b435",
+      "name": "Two queues and five requests",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One input item contains the request list and two task exports.\nconst items = $input.all();\nif (items.length !== 1) throw new Error('Supply one comparison.');\nconst data = items[0].json;\nconst text = v => typeof v === 'string' && v.length > 0 && v.trim() === v;\nif (!text(data.snapshot) || !Array.isArray(data.requests) || !data.requests.length) {\n  throw new Error('Supply a snapshot ID and a nonempty request list.');\n}\nconst plan = new Map();\nfor (const row of data.requests) {\n  if (!text(row?.request) || !text(row.team) || typeof row.replied !== 'boolean' || plan.has(row.request)) {\n    throw new Error('Each request needs a unique ID, team and boolean reply status.');\n  }\n  plan.set(row.request, row.replied ? [] : [row.team]);\n}\n\nfunction read(source) {\n  if (source?.complete !== true || source.snapshot !== data.snapshot || !Array.isArray(source.tasks)) {\n    throw new Error('Both exports must be complete and match the request snapshot.');\n  }\n  const tasks = new Map();\n  const teams = new Map([...plan.keys()].map(key => [key, []]));\n  for (const row of source.tasks) {\n    if (!text(row?.id) || !text(row.team) || !plan.has(row.request)) {\n      throw new Error('Check task ID, team and request reference.');\n    }\n    const previous = tasks.get(row.id);\n    if (previous) {\n      if (previous.request !== row.request || previous.team !== row.team) {\n        throw new Error('Conflicting records for one task ID.');\n      }\n      continue;\n    }\n    tasks.set(row.id, row);\n    teams.get(row.request).push(row.team);\n  }\n  for (const names of teams.values()) names.sort();\n  return {count: tasks.size, teams};\n}\n\nfunction finding(wanted, actual) {\n  if (!wanted.length) return actual.length ? 'after reply' : 'ok';\n  if (!actual.length) return 'missing';\n  if (actual.length > 1) return 'duplicate';\n  return actual[0] === wanted[0] ? 'ok' : 'wrong team';\n}\n\nconst before = read(data.before);\nconst after = read(data.after);\nconst changes = [];\nconst sharedErrors = [];\nconst details = [];\nfor (const [request, wanted] of plan) {\n  const left = before.teams.get(request);\n  const right = after.teams.get(request);\n  const beforeResult = finding(wanted, left);\n  const afterResult = finding(wanted, right);\n  if (JSON.stringify(left) !== JSON.stringify(right)) changes.push(request);\n  else if (beforeResult !== 'ok') sharedErrors.push(request);\n  details.push({request, wanted, before: left, after: right, beforeResult, afterResult});\n}\nreturn [{json: {beforeCount: before.count, afterCount: after.count, changes, sharedErrors, details}}];\n"
+      },
+      "id": "6d495c08-a0be-4ae6-8e21-32b3f62b3b08",
+      "name": "Compare open tasks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Predict\nEach queue has five tasks. Would you switch over? Run the workflow to check.",
+        "height": 165,
+        "width": 285,
+        "color": 5
+      },
+      "id": "248919ed-26d4-407d-a001-87b5ef40229b",
+      "name": "Predict",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -90,
+        -235
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Change one fact\nIn the JSON, change D45’s replied value to false. Leave both task lists alone. Run again.",
+        "height": 165,
+        "width": 285,
+        "color": 4
+      },
+      "id": "62a86ea9-2803-451a-862b-0a930a26667b",
+      "name": "Change one fact",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        215,
+        -235
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Check the difference\nLook at changes and sharedErrors. Which list changed when both queues stayed the same?",
+        "height": 165,
+        "width": 285,
+        "color": 6
+      },
+      "id": "8569f34e-2cee-4bc1-9bfa-deb5715c2b2d",
+      "name": "Check the difference",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        565,
+        -235
+      ]
+    }
+  ],
+  "connections": {
+    "Run example": {
+      "main": [
+        [
+          {
+            "node": "Two queues and five requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Two queues and five requests": {
+      "main": [
+        [
+          {
+            "node": "Compare open tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}
