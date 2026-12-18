@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [GetPrompting Free n8n Workflow Library](./workflows/getprompting-free-workflow-library/)
+
+Eleven starter workflows that turn messy notes, transcripts, feeds and support tickets into structured drafts for human review: daily action briefs, SOPs, research digests, email drafts and more.
+
+**Key Features**: Manual trigger with editable inputs, local Ollama model, Google Docs output, drafts meant for a person to review, no credentials stored in the files. All eleven were run end to end on n8n 3.5.4.
+
+**Tech Stack**: n8n built-in nodes + Ollama (`llama3.1:8b`) + Google Docs. MIT-licensed; the workflow files are copies of [michaelstables's source repositories](https://github.com/michaelstables?q=GP-WF).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
