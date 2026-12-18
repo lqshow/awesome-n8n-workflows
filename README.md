@@ -62,6 +62,12 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [YouTube transcript to text (ScrapingRabbit)](./workflows/youtube-transcript-to-text/)
+
+Turn a YouTube video URL into its transcript as one plain-text block plus a timestamped version, ready for a summarizer, doc or sheet. Includes a [real CLI run and the failure path](./workflows/youtube-transcript-to-text/README.md#verification).
+
+**Tech Stack**: n8n built-in nodes + [ScrapingRabbit API](https://scrapingrabbit.com/docs). A ScrapingRabbit API key is required; new accounts get 1,000 free credits, then paid. MIT.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
