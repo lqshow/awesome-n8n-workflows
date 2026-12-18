@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Video Download, Transcription & SRT Subtitles](./workflows/suprsonic-video-subtitles-agent/)
+
+Webhook-driven n8n workflow that downloads public videos and generates timestamped SRT/VTT subtitles in one JSON response. Includes [curl request and expected JSON demo](./workflows/suprsonic-video-subtitles-agent/DEMO.md).
+
+**Key Features**: Built-in n8n nodes with `$env.SUPRSONIC_API_KEY` secret hygiene, compatible with Official n8n Verified Community Node `n8n-nodes-suprsonic`, deterministic JSON webhook response
+
+**Tech Stack**: n8n built-in nodes + [Suprsonic API](https://suprsonic.ai/integrations/n8n) (25 free credits on signup; optional pay-as-you-go credit packs).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
