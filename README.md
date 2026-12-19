@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [n8n AI Growth Workflows (Lite)](./workflows/n8n-ai-growth-workflows-lite/)
+
+Three zero-key, MIT-licensed **n8n 1.x** starter workflows for Hacker News buying-intent monitoring, public pricing page change detection, and B2B lead domain normalization & ICP qualification. Includes [setup notes, webhook tests, and expected JSON outputs](./workflows/n8n-ai-growth-workflows-lite/DEMO.md).
+
+**Key Features**: Built-in n8n nodes only, zero API keys or credentials required (`active: false`), public Algolia HN API polling, JSON-LD/HTML price delta detection, free-mail domain filtering & ICP gating
+
+**Tech Stack**: n8n built-in nodes (`manualTrigger`, `scheduleTrigger`, `webhook`, `httpRequest`, `code`, `if`) + Hacker News Algolia API. MIT-licensed upstream repo at [Owen7563stu/n8n-ai-growth-workflows-lite](https://github.com/Owen7563stu/n8n-ai-growth-workflows-lite).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
