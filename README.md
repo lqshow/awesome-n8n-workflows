@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### 🧾 [Gmail Invoice Extractor to Google Sheets](./workflows/gmail-invoice-extractor-sheets/)
+
+Polls Gmail for invoice emails, extracts structured JSON using any OpenAI-compatible LLM endpoint (OpenAI, OpenRouter, Groq, or local Ollama), validates `subtotal + tax = total` (`math_mismatch` / `math_diff`), and upserts rows into Google Sheets on `email_id`. Includes a [verified dry-run demo](./workflows/gmail-invoice-extractor-sheets/DEMO.md).
+
+**Key Features**: Built-in n8n nodes only, `email_id` deduplication, arithmetic mismatch detection, `max_tokens`/`timeout_ms` controls, multi-item batch safe Code node
+
+**Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM API (OpenAI / OpenRouter / Groq / Ollama) + Gmail + Google Sheets. MIT-licensed upstream with CLI/browser linter at [talyami/n8n-invoice-extractor](https://github.com/talyami/n8n-invoice-extractor).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
