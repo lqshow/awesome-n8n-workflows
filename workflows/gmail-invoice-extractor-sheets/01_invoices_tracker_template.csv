@@ -1,0 +1,1 @@
+logged_at,email_id,sender,subject,vendor,invoice_number,invoice_date,due_date,currency,subtotal,tax,total,math_mismatch,math_diff,category,summary,usage_tokens
