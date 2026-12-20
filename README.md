@@ -8,6 +8,14 @@
 
 ## Workflows
 
+### 🎙️ [CastTranscript Podcast RSS to Transcript MCP](./workflows/casttranscript-podcast-rss-mcp/)
+
+Watch any podcast RSS feed and call CastTranscript's zero-auth Streamable HTTP MCP endpoint (`https://casttranscript.com/mcp`) to resolve episode metadata and ready-to-transcribe links.
+
+**Key Features**: RSS feed polling, zero-auth Streamable HTTP MCP call, episode metadata resolution, deep-link handoff
+
+**Tech Stack**: n8n + CastTranscript MCP (`@casttranscript/mcp`) + RSS
+
 ### 📂 [GitHub to Feishu Collector](./workflows/github-to-feishu-collector/)
 
 One-click collection of GitHub project information to a Feishu Bitable using a browser extension.
