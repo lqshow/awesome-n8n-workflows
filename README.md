@@ -8,6 +8,14 @@
 
 ## Workflows
 
+### 🧭 [JevModel System One Decision Triage Routing](./workflows/jevmodel-system-one-triage/)
+
+Route inbound support tickets via webhook using calibrated `choice`, `score`, and `noul` decisions from JevModel (`$0` output token billing) with idempotency protection.
+
+**Key Features**: Webhook trigger, typed JSON routing, idempotency-safe retries, works with HTTP Request or official `n8n-nodes-jevmodel` community node
+
+**Tech Stack**: n8n + JevModel (`n8n-nodes-jevmodel`) + Webhook
+
 ### 📂 [GitHub to Feishu Collector](./workflows/github-to-feishu-collector/)
 
 One-click collection of GitHub project information to a Feishu Bitable using a browser extension.
