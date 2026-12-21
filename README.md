@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Invoice Due-Soon Reminders (Cashflow Chaser Starter)](./workflows/cashflow-chaser-invoice-reminders/)
+
+Reads an Invoices tab and sends one Gmail reminder for each Open invoice due within the next few days, then updates ReminderStage and LastRemindedAt so the same invoice is not reminded twice. Includes a [demo and verification log](./workflows/cashflow-chaser-invoice-reminders/DEMO.md).
+
+**Key Features**: Core n8n nodes only, Config node for studio details, dueSoonDays window (default 3, today included), idempotent reminder stage update, ISO and Excel date parsing
+
+**Tech Stack**: n8n core nodes (Schedule Trigger, Set, Google Sheets, Code, Gmail) + Google OAuth2. Free starter under MIT; the full 8-workflow [Cashflow Chaser Kit for n8n](https://cashflow-chaser-kit.dodamy-official.workers.dev/?utm_source=awesome-n8n-workflows&utm_medium=github&utm_campaign=cashflow_starter_dec21) is a paid pack.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
