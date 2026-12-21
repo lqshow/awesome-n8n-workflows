@@ -62,6 +62,12 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Recover an existing Seedance video task](./workflows/seedance-task-recovery/)
+
+Look up an existing video task after a timeout using its original ID, then return the video URL or a clear task state. Includes an [n8n CLI demo](./workflows/seedance-task-recovery/DEMO.md).
+
+**Tech Stack**: n8n built-in nodes and the Ace Data Cloud Seedance task API.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:

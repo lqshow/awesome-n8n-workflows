@@ -1,0 +1,118 @@
+{
+  "name": "Recover an existing Seedance video task",
+  "active": false,
+  "nodes": [
+    {
+      "id": "f84c2099-f718-5f19-8be6-157ba16489e4",
+      "name": "Manual trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ee25170a-66ff-5abd-a144-d6d8211d3b0d",
+      "name": "Original task ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const taskId = 'REPLACE_WITH_ORIGINAL_TASK_ID';\nconst id = taskId.trim();\nif (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {\n  throw new Error('Enter the original Seedance task UUID from the creation receipt.');\n}\nreturn [{ json: { task_id: id } }];"
+      }
+    },
+    {
+      "id": "811c027e-564b-5f36-ab6d-e0f534b26df4",
+      "name": "Retrieve Seedance task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.acedata.cloud/seedance/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: \"retrieve\", id: $json.task_id }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "credentials": {},
+      "retryOnFail": false,
+      "notes": "Select your own HTTP Bearer Auth credential with access to the original task.",
+      "notesInFlow": true
+    },
+    {
+      "id": "bb3d4e92-18db-563e-aa28-497529ce7c40",
+      "name": "Summarize task state",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const task = $input.first().json;\nconst expectedId = $('Original task ID').first().json.task_id;\nif (task.id !== expectedId) {\n  throw new Error('The lookup response did not match the requested task.');\n}\nlet state = 'pending';\nlet asset = null;\nif (task.finished_at) {\n  const result = task.response;\n  const data = result?.data;\n  if (result?.success === false || data?.status === 'failed') {\n    state = 'failed';\n  } else if (result?.success === true && data?.status === 'succeeded') {\n    const url = data.video_url ?? data.content?.video_url;\n    asset = typeof url === 'string' && url.startsWith('https://') ? url : null;\n    state = asset ? 'succeeded' : 'succeeded-without-video';\n  } else {\n    state = 'unrecognized-terminal-response';\n  }\n}\nreturn [{ json: { task_id: expectedId, state, ...(asset ? { video_url: asset } : {}) } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual trigger": {
+      "main": [
+        [
+          {
+            "node": "Original task ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Original task ID": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Seedance task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Seedance task": {
+      "main": [
+        [
+          {
+            "node": "Summarize task state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  }
+}

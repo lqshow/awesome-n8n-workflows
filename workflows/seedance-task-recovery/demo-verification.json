@@ -1,0 +1,60 @@
+{
+  "n8n": "2.41.3",
+  "workflow_sha256": "c87857d70fb1d3ac3747c37ed6e94c3aa5ab8c46e6cf1dda9beca9f2774144dc",
+  "transport": "loopback HTTP mock, offline container",
+  "paid_generation_calls": 0,
+  "cases": [
+    {
+      "case": "pending",
+      "state": "pending",
+      "matching_original_id": true,
+      "lookup_calls": 1,
+      "nodes_succeeded": [
+        "Manual trigger",
+        "Original task ID",
+        "Retrieve Seedance task",
+        "Summarize task state"
+      ],
+      "returned_video_url": false
+    },
+    {
+      "case": "succeeded",
+      "state": "succeeded",
+      "matching_original_id": true,
+      "lookup_calls": 1,
+      "nodes_succeeded": [
+        "Manual trigger",
+        "Original task ID",
+        "Retrieve Seedance task",
+        "Summarize task state"
+      ],
+      "returned_video_url": true
+    },
+    {
+      "case": "failed",
+      "state": "failed",
+      "matching_original_id": true,
+      "lookup_calls": 1,
+      "nodes_succeeded": [
+        "Manual trigger",
+        "Original task ID",
+        "Retrieve Seedance task",
+        "Summarize task state"
+      ],
+      "returned_video_url": false
+    },
+    {
+      "case": "missing-video",
+      "state": "succeeded-without-video",
+      "matching_original_id": true,
+      "lookup_calls": 1,
+      "nodes_succeeded": [
+        "Manual trigger",
+        "Original task ID",
+        "Retrieve Seedance task",
+        "Summarize task state"
+      ],
+      "returned_video_url": false
+    }
+  ]
+}
