@@ -36,9 +36,9 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ url: $json.body.video_url, format: $json.body.format || 'mp4' }) }}",
+        "jsonBody": "={{ JSON.stringify({ url: $('Webhook Trigger').item.json.body.video_url, format: $('Webhook Trigger').item.json.body.format || 'mp4' }) }}",
         "options": {
-          "timeout": 90000
+          "timeout": 120000
         }
       },
       "id": "download-video",
@@ -53,7 +53,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://suprsonic.ai/v1/video/subtitles",
+        "url": "https://suprsonic.ai/v1/subtitles/generate",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -69,9 +69,9 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ url: $('Webhook Trigger').item.json.body.video_url, format: $('Webhook Trigger').item.json.body.subtitle_format || 'srt' }) }}",
+        "jsonBody": "={{ JSON.stringify({ audio_url: $json.data.download_url, format: $('Webhook Trigger').item.json.body.subtitle_format || 'srt' }) }}",
         "options": {
-          "timeout": 90000
+          "timeout": 120000
         }
       },
       "id": "generate-subtitles",
@@ -79,8 +79,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        740,
-        220
+        980,
+        320
       ]
     },
     {
@@ -93,8 +93,54 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1000,
+        1220,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "still-running",
+              "leftValue": "={{ $json.data.status }}",
+              "rightValue": "processing",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "still-running",
+      "name": "Still downloading?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        740,
         220
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.data.retry_after_seconds }}",
+        "unit": "seconds"
+      },
+      "id": "wait",
+      "name": "Wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        740,
+        420
       ]
     }
   ],
@@ -114,7 +160,7 @@
       "main": [
         [
           {
-            "node": "Generate SRT Subtitles (Suprsonic)",
+            "node": "Still downloading?",
             "type": "main",
             "index": 0
           }
@@ -126,6 +172,35 @@
         [
           {
             "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still downloading?": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate SRT Subtitles (Suprsonic)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Download Video (Suprsonic)",
             "type": "main",
             "index": 0
           }

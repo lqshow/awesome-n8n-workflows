@@ -4,8 +4,9 @@ An n8n webhook workflow that accepts a public video URL, downloads the media fil
 
 ## Key Features
 
-- Built-in n8n nodes only (`Webhook`, `HTTP Request`, `Respond to Webhook`) with `$env.SUPRSONIC_API_KEY` secret hygiene (zero hardcoded credentials).
+- Built-in n8n nodes only (`Webhook`, `HTTP Request`, `IF`, `Wait`, `Respond to Webhook`) with `$env.SUPRSONIC_API_KEY` secret hygiene (zero hardcoded credentials).
 - Also compatible with the Official n8n Verified Community Node [`n8n-nodes-suprsonic`](https://www.npmjs.com/package/n8n-nodes-suprsonic) on n8n Cloud and self-hosted n8n.
+- Long videos included: a download that outlasts one request is waited for and collected.
 - Deterministic JSON webhook output suitable for content repurposing, localization, and RAG pipelines.
 
 ## Files
