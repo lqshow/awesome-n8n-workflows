@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [n8n Safe Runs](./workflows/n8n-safe-runs/)
+
+Three workflows for unattended client automations: a warning before API keys expire (plus an alert when an API starts refusing the key), a run key that stops duplicate records when a webhook repeats or a run is retried, and a check that repairs or rejects malformed JSON from AI nodes.
+
+**Key Features**: Run key saved only after your steps succeed (failed runs stay retryable), 14/7/1-day expiry reminders, AI JSON repair with a retry message for the model, sample data so each workflow runs without credentials
+
+**Tech Stack**: n8n built-in nodes only (Code, IF, Webhook, Schedule, Email). Tested on self-hosted n8n 2.50.11. Source: [Art-52Hz/n8n-safe-runs](https://github.com/Art-52Hz/n8n-safe-runs).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:

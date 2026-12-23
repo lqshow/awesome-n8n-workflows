@@ -1,0 +1,112 @@
+{
+  "name": "Safe Runs 2 - No duplicates on retry",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "safe-runs-new-order",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "49324357-f7dd-5dc6-8959-a1f721f9ec69",
+      "name": "New order or lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "4fbae096-be99-5b2f-890c-a286f3613932"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== CONFIG =====\n// Fields that together identify one real-world request (one order, one lead...).\n// The same values arriving again = a retry or a double-fired webhook.\nconst KEY_FIELDS = ['email', 'orderId'];\n// ===== end of CONFIG =====\n\nconst memory = $getWorkflowStaticData('global');\nmemory.done = memory.done || {};\nconst out = [];\nfor (const item of $input.all()) {\n  const src = item.json.body || item.json;\n  const missing = KEY_FIELDS.filter(f => src[f] === undefined || src[f] === null || String(src[f]).trim() === '');\n  if (missing.length) throw new Error(`Run key: missing field(s) ${missing.join(', ')}. Nothing was created.`);\n  const runKey = KEY_FIELDS.map(f => String(src[f]).trim().toLowerCase()).join('|');\n  if (memory.done[runKey]) continue;     // already created once: skip quietly\n  out.push({ json: { ...src, runKey } });\n}\nreturn out;\n"
+      },
+      "id": "800fd439-ecaf-50d0-8da5-de885404950e",
+      "name": "Check run key",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6c6997a3-52db-5b62-9d39-a5643966dade",
+      "name": "Create the record (replace me)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs only after the create step succeeded, so a failed run can be retried safely.\nconst KEEP_DAYS = 30;\nconst memory = $getWorkflowStaticData('global');\nmemory.done = memory.done || {};\nconst now = Date.now();\nfor (const item of $('Check run key').all()) memory.done[item.json.runKey] = now;\nfor (const [k, t] of Object.entries(memory.done)) if (now - t > KEEP_DAYS * 864e5) delete memory.done[k];\nreturn $input.all();\n"
+      },
+      "id": "03c89e08-9828-51ef-aab2-079fd86cf6e4",
+      "name": "Mark as done",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## No duplicates on retry\nA webhook that fires twice, or a run you retry after an error, should not create the same order, invoice or CRM contact twice.\n\n1. In **Check run key**, list the fields that identify one real request (KEY_FIELDS).\n2. Replace **Create the record** with your own steps.\n3. Keep **Mark as done** last. A key is remembered only after the create steps succeed, so a failed run can still be retried.\n4. Publish. Keys are remembered only in published runs.",
+        "width": 620,
+        "height": 320
+      },
+      "id": "322e1c0a-ff5f-5583-a093-7cfce04a7f7e",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -380
+      ]
+    }
+  ],
+  "connections": {
+    "New order or lead": {
+      "main": [
+        [
+          {
+            "node": "Check run key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check run key": {
+      "main": [
+        [
+          {
+            "node": "Create the record (replace me)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create the record (replace me)": {
+      "main": [
+        [
+          {
+            "node": "Mark as done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

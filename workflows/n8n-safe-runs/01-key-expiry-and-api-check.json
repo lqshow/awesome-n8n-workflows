@@ -1,0 +1,212 @@
+{
+  "name": "Safe Runs 1 - Key expiry and API check",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "18ca5e73-748a-58d3-9951-3024d3f2bbb7",
+      "name": "Every morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== CONFIG: edit this block =====\nconst CONFIG = {\n  fromEmail: 'n8n@example.com',\n  to: 'you@example.com',\n  warnDays: [14, 7, 1],   // remind this many days before a key expires\n  keys: [\n    // name: what expires. expires: YYYY-MM-DD. how: one line on how to renew it.\n    { name: 'Google OAuth (app in Testing mode)', expires: '2027-01-05', how: 'Reconnect the Google credential in n8n. In Testing mode, Google refresh tokens stop working after 7 days.' },\n    { name: 'Client A - Meta page token', expires: '2027-02-20', how: 'Create a new long-lived token and paste it into the credential.' },\n  ],\n};\n// ===== end of CONFIG =====\n\nconst memory = $getWorkflowStaticData('global');\nmemory.sent = memory.sent || {};\nconst today = DateTime.now().startOf('day');\nconst lines = [];\n\nfor (const k of CONFIG.keys) {\n  const exp = DateTime.fromISO(k.expires);\n  if (!exp.isValid) {\n    const bad = `${k.name}|${k.expires}|baddate`;\n    if (!memory.sent[bad]) { memory.sent[bad] = today.toISODate(); lines.push(`- CHECK CONFIG: \"${k.name}\" has an unreadable date \"${k.expires}\" (use YYYY-MM-DD).`); }\n    continue;\n  }\n  const days = Math.round(exp.startOf('day').diff(today, 'days').days);\n  let stage = null;\n  if (days < 0) stage = 'expired';\n  else {\n    const hit = [...CONFIG.warnDays].sort((a, b) => a - b).find(d => days <= d);\n    if (hit !== undefined) stage = 'd' + hit;\n  }\n  if (!stage) continue;\n  const id = `${k.name}|${k.expires}|${stage}`;\n  if (memory.sent[id]) continue;          // each stage is reported once\n  memory.sent[id] = today.toISODate();\n  const when = days < 0 ? `EXPIRED ${-days} day(s) ago` : days === 0 ? 'expires TODAY' : `expires in ${days} day(s), on ${k.expires}`;\n  lines.push(`- ${k.name}: ${when}\\n  How to renew: ${k.how || 'not noted'}`);\n}\n\n// forget reminders for keys removed from CONFIG or renewed (new date)\nconst live = new Set(CONFIG.keys.map(k => `${k.name}|${k.expires}|`));\nfor (const id of Object.keys(memory.sent)) if (![...live].some(p => id.startsWith(p))) delete memory.sent[id];\n\nif (!lines.length) return [];\nreturn [{ json: {\n  fromEmail: CONFIG.fromEmail, to: CONFIG.to,\n  subject: `[n8n] ${lines.length} key(s) to renew`,\n  text: `These credentials need attention:\\n\\n${lines.join('\\n\\n')}\\n\\nAfter renewing, put the new expiry date in CONFIG (workflow \"Safe Runs 1\").`,\n} }];\n"
+      },
+      "id": "45e295b8-361b-5e8b-829d-48222baf8991",
+      "name": "Keys about to expire",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "={{ $json.fromEmail }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "ee859274-bb48-5e22-adb0-ddda0eaeea4b",
+      "name": "Email expiry reminder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        520,
+        0
+      ],
+      "webhookId": "1cd0db5e-5a90-5523-972f-5e32eafcf7d6"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== CONFIG: APIs to test every day =====\n// Each URL is called with the credential picked in \"Call API\" (or none).\n// Use a cheap read-only endpoint, e.g. \"who am I\" or \"list 1 item\".\n// Different APIs need different credentials: duplicate this branch for each one.\nconst PROBES = [\n  { name: 'Example API', url: 'https://httpbin.org/status/200' },\n];\n// ===== end of CONFIG =====\nreturn PROBES.map(p => ({ json: p }));\n"
+      },
+      "id": "ba5b195a-7699-57ff-bc2d-61139a7d11ee",
+      "name": "List APIs to test",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "865ac2e7-efe0-5e35-9be2-99b26b197159",
+      "name": "Call API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        220
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const CONFIG = { fromEmail: 'n8n@example.com', to: 'you@example.com' };\n\nconst memory = $getWorkflowStaticData('global');\nmemory.probe = memory.probe || {};\nconst asked = $('List APIs to test').all();\nconst changes = [];\n\n$input.all().forEach((item, i) => {\n  const p = asked[i] ? asked[i].json : { name: 'API #' + (i + 1), url: '?' };\n  const r = item.json;\n  const code = r.statusCode;\n  let state, why;\n  if (code === 401 || code === 403) { state = 'rejected'; why = `HTTP ${code}: the key or token was refused (expired, revoked or missing scope)`; }\n  else if (!code || code >= 500) { state = 'down'; why = code ? `HTTP ${code}: the service had an error` : `no answer: ${(r.error && (r.error.message || r.error)) || 'network error or timeout'}`; }\n  else if (code >= 400) { state = 'error'; why = `HTTP ${code}: check the URL`; }\n  else { state = 'ok'; why = `HTTP ${code}`; }\n  const before = memory.probe[p.name] || 'ok';\n  memory.probe[p.name] = state;\n  if (state !== before) changes.push(state === 'ok' ? `- ${p.name}: works again (${why})` : `- ${p.name}: ${state.toUpperCase()} - ${why}\\n  ${p.url}`);\n});\n\nif (!changes.length) return [];\nreturn [{ json: { fromEmail: CONFIG.fromEmail, to: CONFIG.to,\n  subject: `[n8n] API check: ${changes.length} change(s)`,\n  text: `${changes.join('\\n')}\\n\\nYou get one email per change, not one per day.` } }];\n"
+      },
+      "id": "1dde2075-c2ac-583e-89b5-af5041cc236b",
+      "name": "Judge the answers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "={{ $json.fromEmail }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "9b967aac-baa0-5349-b64d-22a5963a6a7d",
+      "name": "Email API change",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1040,
+        220
+      ],
+      "webhookId": "43f86aec-5139-58f7-9ab6-351095c1d33f"
+    },
+    {
+      "parameters": {
+        "content": "## Key expiry and API check\n**Top branch:** list your keys and their expiry dates in CONFIG of **Keys about to expire**. You get one email 14, 7 and 1 day before, and one when it has expired.\n\n**Bottom branch:** put cheap read-only URLs in **List APIs to test** and pick the API's credential in **Call API**. A 401/403 means the key was refused. You get one email when a state changes, and one when it works again.\n\nSet the email addresses in both Code nodes, pick your SMTP credential in both email nodes, then publish. Reminders are remembered only in published runs.",
+        "width": 640,
+        "height": 360
+      },
+      "id": "ad8c1f90-2863-5adc-a3a6-d9c9751f8824",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -400
+      ]
+    }
+  ],
+  "connections": {
+    "Every morning": {
+      "main": [
+        [
+          {
+            "node": "Keys about to expire",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "List APIs to test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keys about to expire": {
+      "main": [
+        [
+          {
+            "node": "Email expiry reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List APIs to test": {
+      "main": [
+        [
+          {
+            "node": "Call API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call API": {
+      "main": [
+        [
+          {
+            "node": "Judge the answers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Judge the answers": {
+      "main": [
+        [
+          {
+            "node": "Email API change",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
