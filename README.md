@@ -62,6 +62,15 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+
+### 🛡️ [Offline PDF Redaction Leak & Metadata Gate](./workflows/offline-pdf-redaction-gate/)
+
+Audit local PDFs offline in self-hosted n8n before RAG ingestion or external sharing to block fake black-box redactions, residual `/Info` & XMP metadata, and incremental `%%EOF` saves without uploading files or needing an API key.
+
+**Key Features**: Built-in n8n nodes only, sandboxed `PDF_AUDIT_ROOT` path check, zero-dependency MIT auditor, HTTP 200/422 pass/block gate for downstream RAG or alerting nodes.
+
+**Tech Stack**: n8n built-in nodes + MIT [`@sophon-llc/sophon-mcp`](https://github.com/Sophon-LLC/sophon-mcp) (`sophon-pdf-audit` CLI)
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:

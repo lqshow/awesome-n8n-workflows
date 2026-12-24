@@ -1,0 +1,148 @@
+{
+  "name": "Offline PDF Redaction Leak & Metadata Gate (Sophon MCP)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pdf-redaction-audit",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-webhook-in",
+      "name": "Webhook (Incoming PDF Path)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { spawnSync } = require('child_process');\nconst fs = require('fs');\nconst path = require('path');\n\nconst body = $input.first().json.body || $input.first().json || {};\nconst allowedRoot = path.resolve(process.env.PDF_AUDIT_ROOT || '/data/incoming');\nconst requested = String(body.path || '').trim();\nconst failOn = ['high', 'medium', 'low'].includes(String(body.fail_on || 'high').toLowerCase())\n  ? String(body.fail_on || 'high').toLowerCase()\n  : 'high';\n\nif (!requested) {\n  return [{ json: { error: 'Missing required body.path', blocked: true, failed_count: 1 } }];\n}\nconst resolved = path.resolve(allowedRoot, requested);\nif (!resolved.startsWith(allowedRoot + path.sep) && resolved !== allowedRoot) {\n  return [{ json: { error: 'Path escapes PDF_AUDIT_ROOT sandbox', blocked: true, failed_count: 1 } }];\n}\nif (!fs.existsSync(resolved)) {\n  return [{ json: { error: 'File or directory not found', blocked: true, failed_count: 1 } }];\n}\n\nconst res = spawnSync(\n  'npx',\n  ['--yes', '--package=@sophon-llc/sophon-mcp', 'sophon-pdf-audit', '--fail-on', failOn, '--json', resolved],\n  { encoding: 'utf8', timeout: 30000 }\n);\nconst report = JSON.parse(res.stdout || '{}');\nreturn [{ json: { ...report, blocked: res.status !== 0, exit_code: res.status } }];\n"
+      },
+      "id": "node-audit-code",
+      "name": "Run Offline Sophon PDF Audit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-blocked",
+              "leftValue": "={{ $json.blocked }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-if-blocked",
+      "name": "Block if Redaction Risk Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'blocked', highest_risk: $json.highest_risk, failed_count: $json.failed_count, results: $json.results, error: $json.error || null }) }}",
+        "options": {
+          "responseCode": 422
+        }
+      },
+      "id": "node-resp-block",
+      "name": "Respond 422 Blocked",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'passed', checked_count: $json.checked_count, highest_risk: $json.highest_risk }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "node-resp-pass",
+      "name": "Respond 200 Passed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (Incoming PDF Path)": {
+      "main": [
+        [
+          {
+            "node": "Run Offline Sophon PDF Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Offline Sophon PDF Audit": {
+      "main": [
+        [
+          {
+            "node": "Block if Redaction Risk Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Block if Redaction Risk Found": {
+      "main": [
+        [
+          {
+            "node": "Respond 422 Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 Passed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "Zero-dependency offline PDF redaction-leak and metadata gate using MIT @sophon-llc/sophon-mcp (sophon-pdf-audit) before RAG ingestion or external sharing."
+  }
+}
