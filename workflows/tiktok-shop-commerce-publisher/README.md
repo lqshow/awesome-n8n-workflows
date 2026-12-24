@@ -12,11 +12,11 @@ All workflows use **n8n built-in nodes only** (`HTTP Request`, `Code`, `IF`, `Sp
 
 | File | What it automates | Verified OpenAPI v1.14.0 Endpoints Used |
 | :--- | :--- | :--- |
-| [tiktok-shop-bulk-video-workflow.json](tiktok-shop-bulk-video-workflow.json) | Bulk upload MP4 videos via presigned URL, attach shop/showcase products, and create + submit scheduled shoppable video posts | `POST /openapi/file/presign`, `POST /openapi/file/confirm`, `POST /openapi/tiktokshop/creatorAccount/product/addToShowcase`, `POST /openapi/creatorPost/create`, `POST /openapi/creatorPost/submit` |
-| [tiktok-shop-photo-carousel-workflow.json](tiktok-shop-photo-carousel-workflow.json) | Upload 1–15 product images and publish shoppable TikTok Shop photo carousels (bypasses video pre-check queue for fast SKU testing) | `POST /openapi/tiktokshop/creatorAccount/photo/upload`, `POST /openapi/creatorPost/create`, `POST /openapi/creatorPost/submit` |
-| [ai-tiktok-shop-sheets-publisher-workflow.json](ai-tiktok-shop-sheets-publisher-workflow.json) | Google Sheets → AI caption & compliance check → multi-account TikTok Shop video/photo publishing with status write-back | `POST /openapi/file/presign`, `POST /openapi/creatorPost/create`, `POST /openapi/creatorPost/submit`, `POST /openapi/creatorPost/detail` |
-| [tiktok-comment-auto-reply-workflow.json](tiktok-comment-auto-reply-workflow.json) | Poll TikTok Business Account video comments with cursor pagination, auto-reply to buyer intent questions, and moderate spam | `GET /openapi/tiktok/comment/pageList`, `POST /openapi/tiktok/comment/reply/create`, `POST /openapi/tiktok/comment/like`, `POST /openapi/tiktok/comment/hide` |
-| [tiktok-shop-affiliate-data-pipeline-workflow.json](tiktok-shop-affiliate-data-pipeline-workflow.json) | Scheduled extraction of TikTok Shop affiliate orders and creator publishing performance into downstream BI/Sheets | `POST /openapi/tiktokshop/creatorAccount/affiliateOrders/search`, `POST /openapi/creatorPost/pageList` |
+| [tiktok-shop-bulk-video-workflow.json](tiktok-shop-bulk-video-workflow.json) | Bulk upload MP4 videos via presigned URL, attach shop/showcase products, and create scheduled TikTok Shop video tasks | `POST /openapi/file/presign`, `POST /openapi/file/confirm`, `POST /openapi/tiktokshop/creatorAccount/product/addToShowcase`, `POST /openapi/creatorPost/create` |
+| [tiktok-shop-photo-carousel-workflow.json](tiktok-shop-photo-carousel-workflow.json) | Upload 1–15 product images via presigned upload and create shoppable TikTok Shop photo carousels (`tiktokShopPhoto`, bypasses video pre-check queue) | `POST /openapi/file/presign`, `POST /openapi/file/confirm`, `POST /openapi/creatorPost/create` |
+| [ai-tiktok-shop-sheets-publisher-workflow.json](ai-tiktok-shop-sheets-publisher-workflow.json) | Google Sheets → AI caption & compliance check → multi-account TikTok Shop video/photo publishing with status write-back | `POST /openapi/file/presign`, `POST /openapi/file/confirm`, `POST /openapi/creatorPost/create`, `GET /openapi/creatorPost/pageList` |
+| [tiktok-comment-auto-reply-workflow.json](tiktok-comment-auto-reply-workflow.json) | Poll TikTok Business Account video comments with cursor pagination (`creatorId` + `maxCount`), auto-reply to buyer intent questions, and moderate spam | `GET /openapi/tiktok/comment/pageList`, `GET /openapi/tiktok/comment/replyPageList`, `POST /openapi/tiktok/comment/reply/create`, `POST /openapi/tiktok/comment/like`, `POST /openapi/tiktok/comment/hide` |
+| [tiktok-shop-affiliate-data-pipeline-workflow.json](tiktok-shop-affiliate-data-pipeline-workflow.json) | Scheduled extraction of TikTok Shop affiliate orders and creator publishing performance into downstream BI/Sheets | `POST /openapi/tiktokshop/creatorAccount/affiliateOrders/search`, `GET /openapi/creatorPost/pageList` |
 
 ---
 
@@ -38,7 +38,7 @@ All workflows use **n8n built-in nodes only** (`HTTP Request`, `Code`, `IF`, `Sp
    - **Name**: `x-api-key`
    - **Value**: your API key from LINGTU AI (keep it in n8n credentials / environment variables, never hardcoded in workflow exports).
 3. **Configure target inputs**:
-   - Set `creatorAccountId`, target `productIds`, media URLs/files, and IANA timezone (`America/New_York`, `America/Sao_Paulo`, `Europe/Lisbon`, etc.) in the initial input/Config node.
+   - Set `creatorId`, target `productIds`, media files, and IANA timezone (`America/New_York`, `America/Sao_Paulo`, `Europe/Lisbon`, etc.) in the initial input/Config node.
    - Review the **exact request/response schemas** in the [OpenAPI 3.1 documentation](https://ailingtu.com/en/openapi) (available in English, Portuguese, and Chinese, plus machine-readable `/openapi.json`).
 4. **Run manually first** (`Execute Workflow`) on a single test account and inspect `data.errors[]` (for partial showcase failures in `addToShowcase`) before activating the Schedule Trigger.
 
@@ -46,9 +46,10 @@ All workflows use **n8n built-in nodes only** (`HTTP Request`, `Code`, `IF`, `Sp
 
 ## Engineering Notes
 
-- **Two-step publish contract**: `POST /openapi/creatorPost/create` creates a draft/scheduled record and `POST /openapi/creatorPost/submit` submits it to TikTok Shop's official queue. Keeping these distinct makes retries and audit logging deterministic.
-- **Integer price/rate scaling**: Product selection APIs use scaled integers (`*100` for prices in `listBySelection`, `*10000` for commission rates in `listOpenCollaborationProducts`).
-- **Showcase prerequisite**: Always add SKUs via `addToShowcase` (1–20 SKUs per call) and check `data.errors[]` before attaching `productIds` to a post.
+- **Scheduled vs. immediate publish (`create` vs. `submit`)**: `POST /openapi/creatorPost/create` creates a scheduled (or queued) publishing task directly with `scheduledAt` and `scheduledTz`. `POST /openapi/creatorPost/submit` (`{"postId": "..."}`) is **only** for triggering immediate publishing on an existing commerce video task — it is not required for normal scheduled posts.
+- **Media upload contract**: Both videos and 1–15 photo carousel slides upload via `POST /openapi/file/presign` (`fileName`, `contentType`, `size`, `hash`) → PUT to `uploadUrl` (no `x-api-key`) → `POST /openapi/file/confirm` (skip PUT + confirm when `isNew=false`). `POST /openapi/tiktokshop/creatorAccount/photo/upload` is strictly for uploading custom commerce video covers (`multipart/form-data`).
+- **Showcase prerequisite**: Always add SKUs via `addToShowcase` (`creatorId` + `addType: "PRODUCT_ID"` with 1–20 `productIds`, or `addType: "PRODUCT_LINK"`) and inspect `data.errors[]` even when `code=0`.
+- **Safe comment reply retries**: Persist every handled `commentId` (do not rely on a single "latest `commentId`" watermark). Because `POST /openapi/tiktok/comment/reply/create` is not idempotent, always check the full reply thread via `GET /openapi/tiktok/comment/replyPageList` after any request timeout before deciding to retry.
 - **Additional guides**: See the [n8n TikTok Shop Automation Blueprint](https://ailingtu.com/en/guides/n8n-tiktok-shop-automation-blueprint) and [Portuguese (BR) Photo Posts Playbook](https://ailingtu.com/pt/guides/tiktok-shop-photo-posts-testing-playbook).
 
 ---
