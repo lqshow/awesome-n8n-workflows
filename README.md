@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [SEC EDGAR Form D Startup Funding Alerts](./workflows/sec-edgar-form-d-funding-alerts/)
+
+Daily scheduled workflow that monitors official SEC EDGAR Form D & Form D/A XML filings, filters out VC/PE pooled investment funds to isolate operating startups above a configurable USD threshold, deduplicates by `accessionNumber` into Google Sheets, and dispatches alerts to Slack and Telegram. Includes [sample input/output verification](./workflows/sec-edgar-form-d-funding-alerts/DEMO.md).
+
+**Key Features**: Built-in n8n nodes only, `$env.*` secret hygiene, rolling 7-day UTC filing window, `excludePooledFunds: true` + `MIN_FUNDING_USD` threshold filter, deterministic Google Sheets upsert
+
+**Tech Stack**: n8n built-in nodes + [SEC EDGAR Form D MCP Apify Actor](https://apify.com/neyugn/sec-edgar-form-d-mcp) (runs within Apify's `$5/mo` free credit tier; pay-per-event above free tier) + Google Sheets + Slack + Telegram. MIT-licensed upstream repository at [dvqn-neyugn/n8n-apify-b2b-workflows](https://github.com/dvqn-neyugn/n8n-apify-b2b-workflows).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
