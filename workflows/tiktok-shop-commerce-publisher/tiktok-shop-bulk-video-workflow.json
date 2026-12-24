@@ -1,0 +1,574 @@
+{
+  "name": "LINGTU AI — TikTok Shop Commerce Video Bulk Scheduler (OpenAPI v1.14.0)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "# Schedule TikTok Shop Commerce Videos (Official OpenAPI)\n\n## Who's it for\nCross-border TikTok Shop sellers, affiliate creator matrices, MCN/TSP agencies, and automation teams scheduling shoppable short videos across 22 global markets (US, Brazil, UK, 13 European markets, Mexico, Japan, and Southeast Asia).\n\n## How it works\n1. **Configure inputs** — Define creator ID, product anchor, video metadata, and target IANA timezone.\n2. **Validate account & SKU** — Confirm the authorized creator is active and query bound shop products.\n3. **Deduplicated upload** — Request a hash-based presigned URL; upload and confirm only if `isNew = true`.\n4. **Schedule & verify** — Create the TikTok Shop commerce post (0 publishing credits), wait 30s, and poll final delivery status.\n\n## Setup (2 minutes)\n1. Generate an API key at https://app.ailingtu.com/manage/api-keys (OpenAPI access starts on Basic).\n2. Create an n8n **Header Auth** credential: Header Name `x-api-key`, Value `<YOUR_LINGTU_API_KEY>`.\n3. Attach that credential to every HTTP Request node calling `https://api.ailingtu.com` (never attach it to the storage `PUT` node).\n4. Replace placeholder values in **Set Campaign Inputs** and run once to verify.\n\nFull OpenAPI 3.1 docs: https://ailingtu.com/en/openapi",
+        "height": 620,
+        "width": 520,
+        "color": 7
+      },
+      "id": "lingtu-note-overview",
+      "name": "Sticky Note — Overview & Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger & Campaign Inputs\nSet the target `creatorId`, TikTok Shop `productId`, anchor title (max 30 chars), caption, `scheduledAt` / `scheduledTz`, and video file metadata.\n\n**Tip:** Replace **Manual Trigger** with a Google Sheets, Airtable, Notion, or Schedule Trigger to batch-schedule rows automatically.",
+        "height": 440,
+        "width": 500,
+        "color": 4
+      },
+      "id": "lingtu-note-stage1",
+      "name": "Sticky Note — Stage 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Verify Creator & Shop Products\nCalls `GET /openapi/creatorAccount/pageList` (`authSource=TIKTOK_SHOP_CREATOR`, `valid=true`) to verify authorization, then queries bound shop SKUs via `listByShop`.\n\n**Affiliate showcase mode:** Swap `listByShop` for `listByShowcase` and set `productSource` to `SHOWCASE`.",
+        "height": 440,
+        "width": 500,
+        "color": 5
+      },
+      "id": "lingtu-note-stage2",
+      "name": "Sticky Note — Stage 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Presigned Media Upload & Hash Deduplication\nRequests a presigned upload via `POST /openapi/file/presign` using the video's file hash.\n\n- **True branch (`isNew = true`):** Downloads the source MP4, uploads raw binary to `uploadUrl` via `PUT` (no API key header), and calls `POST /openapi/file/confirm`.\n- **False branch (`isNew = false`):** File already exists—skips upload and reuses `fileId` immediately.",
+        "height": 540,
+        "width": 1280,
+        "color": 6
+      },
+      "id": "lingtu-note-stage3",
+      "name": "Sticky Note — Stage 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Schedule Commerce Video & Poll Status\nSubmits the `TIKTOK_SHOP` video task with product anchor via `POST /openapi/creatorPost/create`, waits 30 seconds, then checks final platform status with `GET /openapi/creatorPost/detail`.\n\n**Timeout safety:** If `create` times out, query `GET /openapi/creatorPost/pageList` before retrying so you never double-post.",
+        "height": 440,
+        "width": 760,
+        "color": 3
+      },
+      "id": "lingtu-note-stage4",
+      "name": "Sticky Note — Stage 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2520,
+        -40
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "lingtu-trigger-video",
+      "name": "Manual Trigger (Replace with Sheets/Schedule)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        180,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "creator-id",
+              "name": "creatorId",
+              "value": "REPLACE_WITH_AUTHORIZED_CREATOR_ID",
+              "type": "string"
+            },
+            {
+              "id": "product-id",
+              "name": "productId",
+              "value": "REPLACE_WITH_TIKTOK_SHOP_PRODUCT_ID",
+              "type": "string"
+            },
+            {
+              "id": "product-title",
+              "name": "productTitle",
+              "value": "Shoppable Product Title",
+              "type": "string"
+            },
+            {
+              "id": "product-source",
+              "name": "productSource",
+              "value": "SHOP",
+              "type": "string"
+            },
+            {
+              "id": "post-title",
+              "name": "postTitle",
+              "value": "TikTok Shop product demo video #tiktokshop",
+              "type": "string"
+            },
+            {
+              "id": "scheduled-at",
+              "name": "scheduledAt",
+              "value": "={{ Date.now() + 3600 * 1000 * 6 }}",
+              "type": "number"
+            },
+            {
+              "id": "scheduled-tz",
+              "name": "scheduledTz",
+              "value": "America/Sao_Paulo",
+              "type": "string"
+            },
+            {
+              "id": "file-name",
+              "name": "fileName",
+              "value": "sku-demo-vertical.mp4",
+              "type": "string"
+            },
+            {
+              "id": "content-type",
+              "name": "contentType",
+              "value": "video/mp4",
+              "type": "string"
+            },
+            {
+              "id": "file-size",
+              "name": "fileSize",
+              "value": 12582912,
+              "type": "number"
+            },
+            {
+              "id": "file-hash",
+              "name": "fileHash",
+              "value": "REPLACE_WITH_FILE_HASH",
+              "type": "string"
+            },
+            {
+              "id": "video-url",
+              "name": "videoDownloadUrl",
+              "value": "https://example.com/path/to/sku-demo-vertical.mp4",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "lingtu-inputs-video",
+      "name": "Set Campaign Inputs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.ailingtu.com/openapi/creatorAccount/pageList",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "pageSize",
+              "value": "20"
+            },
+            {
+              "name": "pageNumber",
+              "value": "1"
+            },
+            {
+              "name": "valid",
+              "value": "true"
+            },
+            {
+              "name": "authSource",
+              "value": "TIKTOK_SHOP_CREATOR"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "lingtu-list-creators",
+      "name": "1. Verify Authorized Creators",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.ailingtu.com/openapi/tiktokshop/creatorAccount/product/listByShop",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "pageSize",
+              "value": "20"
+            },
+            {
+              "name": "creatorId",
+              "value": "={{ $('Set Campaign Inputs').item.json.creatorId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "lingtu-list-products",
+      "name": "2. Lookup Shop Products",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        980,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.ailingtu.com/openapi/file/presign",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"fileName\": \"{{ $('Set Campaign Inputs').item.json.fileName }}\",\n  \"contentType\": \"{{ $('Set Campaign Inputs').item.json.contentType }}\",\n  \"size\": {{ $('Set Campaign Inputs').item.json.fileSize }},\n  \"hash\": \"{{ $('Set Campaign Inputs').item.json.fileHash }}\"\n}",
+        "options": {}
+      },
+      "id": "lingtu-file-presign",
+      "name": "3. Request Presigned Upload",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1260,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-is-new",
+              "leftValue": "={{ $json.data.isNew }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "lingtu-check-isnew",
+      "name": "4. Needs Binary Upload?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Set Campaign Inputs').item.json.videoDownloadUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "lingtu-download-video",
+      "name": "4a. Fetch Source Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('3. Request Presigned Upload').item.json.data.uploadUrl }}",
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "lingtu-put-binary",
+      "name": "4b. PUT Video to Presigned URL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2040,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.ailingtu.com/openapi/file/confirm",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"fileId\": \"{{ $('3. Request Presigned Upload').item.json.data.fileId }}\"\n}",
+        "options": {}
+      },
+      "id": "lingtu-file-confirm",
+      "name": "4c. Confirm Uploaded File",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2300,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.ailingtu.com/openapi/creatorPost/create",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"businessId\": \"{{ $('3. Request Presigned Upload').item.json.data.fileId }}\",\n  \"businessType\": \"FILE\",\n  \"creatorId\": \"{{ $('Set Campaign Inputs').item.json.creatorId }}\",\n  \"title\": \"{{ $('Set Campaign Inputs').item.json.postTitle }}\",\n  \"platform\": \"TIKTOK_SHOP\",\n  \"mediaType\": \"VIDEO\",\n  \"scheduledAt\": {{ $('Set Campaign Inputs').item.json.scheduledAt }},\n  \"scheduledTz\": \"{{ $('Set Campaign Inputs').item.json.scheduledTz }}\",\n  \"tiktokShop\": {\n    \"preCheck\": false,\n    \"isAiGenerated\": false,\n    \"productInfo\": {\n      \"productId\": \"{{ $('Set Campaign Inputs').item.json.productId }}\",\n      \"title\": \"{{ $('Set Campaign Inputs').item.json.productTitle }}\",\n      \"source\": \"{{ $('Set Campaign Inputs').item.json.productSource }}\"\n    }\n  }\n}",
+        "options": {}
+      },
+      "id": "lingtu-create-post",
+      "name": "5. Schedule TikTok Shop Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2580,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "id": "lingtu-wait-poll",
+      "name": "6. Wait 30s Before Polling",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2840,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.ailingtu.com/openapi/creatorPost/detail",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "postId",
+              "value": "={{ $('5. Schedule TikTok Shop Video').item.json.data.postId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "lingtu-poll-detail",
+      "name": "7. Poll Publishing Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3100,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger (Replace with Sheets/Schedule)": {
+      "main": [
+        [
+          {
+            "node": "Set Campaign Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Campaign Inputs": {
+      "main": [
+        [
+          {
+            "node": "1. Verify Authorized Creators",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Verify Authorized Creators": {
+      "main": [
+        [
+          {
+            "node": "2. Lookup Shop Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Lookup Shop Products": {
+      "main": [
+        [
+          {
+            "node": "3. Request Presigned Upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Request Presigned Upload": {
+      "main": [
+        [
+          {
+            "node": "4. Needs Binary Upload?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Needs Binary Upload?": {
+      "main": [
+        [
+          {
+            "node": "4a. Fetch Source Video",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "5. Schedule TikTok Shop Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4a. Fetch Source Video": {
+      "main": [
+        [
+          {
+            "node": "4b. PUT Video to Presigned URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4b. PUT Video to Presigned URL": {
+      "main": [
+        [
+          {
+            "node": "4c. Confirm Uploaded File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4c. Confirm Uploaded File": {
+      "main": [
+        [
+          {
+            "node": "5. Schedule TikTok Shop Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Schedule TikTok Shop Video": {
+      "main": [
+        [
+          {
+            "node": "6. Wait 30s Before Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Wait 30s Before Polling": {
+      "main": [
+        [
+          {
+            "node": "7. Poll Publishing Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateSource": "https://ailingtu.com/en/guides/n8n-tiktok-shop-automation-blueprint",
+    "openApiVersion": "1.14.0"
+  },
+  "tags": [
+    {
+      "name": "LINGTU AI"
+    },
+    {
+      "name": "TikTok Shop"
+    },
+    {
+      "name": "OpenAPI"
+    }
+  ]
+}

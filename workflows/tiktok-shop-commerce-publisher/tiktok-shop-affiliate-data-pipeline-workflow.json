@@ -1,0 +1,236 @@
+{
+  "name": "LINGTU AI — TikTok Shop Affiliate Orders & Shop Analytics Pipeline (OpenAPI v1.14.0)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## LINGTU AI — TikTok Shop Affiliate Orders & Analytics Data Pipeline (OpenAPI v1.14.0)\n\n**What this workflow does:**\n- Discovers authorized creators (`creatorId`) and shops (`thirdShopId`).\n- Extracts creator-scoped affiliate orders (`POST /openapi/tiktokshop/creatorAccount/affiliateOrders/search`) over a rolling date window.\n- Pulls daily shop performance (`GET /openapi/tiktokshop/analytics/getShopPerformance`).\n- Normalizes `commissionRate` (hundredths of a percent: `3000 -> 30%`) and outputs clean rows ready for Google Sheets, PostgreSQL, BigQuery, or Snowflake.\n\n**Setup (2 minutes):**\n1. Create an API key at https://app.ailingtu.com/manage/api-keys (Basic US$10/mo · 20 req/min+).\n2. Configure a **Header Auth** credential in n8n (`x-api-key: <YOUR_KEY>`).\n3. Fill `creatorId`, `thirdShopId`, `startTime`, and `endTime` (`YYYY-MM-DD`) in **Set Pipeline Window**.\n4. Full data engineering guide: https://ailingtu.com/en/guides/tiktok-shop-affiliate-data-pipeline-rest-api",
+        "height": 340,
+        "width": 560
+      },
+      "id": "lingtu-note-pipeline",
+      "name": "Affiliate Data Pipeline Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        -220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "lingtu-trigger-pipeline",
+      "name": "Manual Trigger (Replace with Daily Schedule)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        180,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "pipe-creator-id",
+              "name": "creatorId",
+              "value": "REPLACE_WITH_AUTHORIZED_CREATOR_ID",
+              "type": "string"
+            },
+            {
+              "id": "pipe-shop-id",
+              "name": "thirdShopId",
+              "value": "REPLACE_WITH_AUTHORIZED_THIRD_SHOP_ID",
+              "type": "string"
+            },
+            {
+              "id": "pipe-start-date",
+              "name": "startTime",
+              "value": "={{ new Date(Date.now() - 7 * 86400 * 1000).toISOString().slice(0, 10) }}",
+              "type": "string"
+            },
+            {
+              "id": "pipe-end-date",
+              "name": "endTime",
+              "value": "={{ new Date().toISOString().slice(0, 10) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "lingtu-inputs-pipeline",
+      "name": "Set Pipeline Window",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.ailingtu.com/openapi/tiktokshop/listAuthorized",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "lingtu-pipeline-shops",
+      "name": "1. List Authorized TikTok Shops",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.ailingtu.com/openapi/tiktokshop/creatorAccount/affiliateOrders/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"creatorId\": \"{{ $('Set Pipeline Window').item.json.creatorId }}\",\n  \"startTime\": \"{{ $('Set Pipeline Window').item.json.startTime }}\",\n  \"endTime\": \"{{ $('Set Pipeline Window').item.json.endTime }}\",\n  \"pageSize\": 100\n}",
+        "options": {}
+      },
+      "id": "lingtu-pipeline-orders",
+      "name": "2. Extract Creator Affiliate Orders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.ailingtu.com/openapi/tiktokshop/analytics/getShopPerformance",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "thirdShopId",
+              "value": "={{ $('Set Pipeline Window').item.json.thirdShopId }}"
+            },
+            {
+              "name": "startDate",
+              "value": "={{ $('Set Pipeline Window').item.json.startTime }}"
+            },
+            {
+              "name": "endDate",
+              "value": "={{ $('Set Pipeline Window').item.json.endTime }}"
+            },
+            {
+              "name": "granularity",
+              "value": "1D"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "lingtu-pipeline-analytics",
+      "name": "3. Fetch Daily Shop Performance",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const orderResp = $('2. Extract Creator Affiliate Orders').first().json;\nconst orders = orderResp?.data?.orders || [];\nconst shopPerf = $input.first().json?.data || null;\n\nif (!orders.length) {\n  return [{ json: { notice: 'No affiliate orders in window', nextPageToken: orderResp?.data?.nextPageToken || '', shopPerformance: shopPerf } }];\n}\n\nreturn orders.map((order) => {\n  const skus = Array.isArray(order.skus) ? order.skus : [];\n  const firstSku = skus[0] || {};\n  const rawRate = Number(firstSku.commissionRate || 0);\n  return {\n    json: {\n      orderId: order.id || order.orderId || '',\n      status: order.status || '',\n      contentId: firstSku.contentId || '',\n      contentType: firstSku.contentType || '',\n      isCarousel: Boolean(firstSku.isCarousel),\n      productId: firstSku.productId || '',\n      productName: firstSku.productName || '',\n      commissionRatePercent: rawRate ? rawRate / 100 : 0,\n      estimatedCommissionAmount: firstSku.estimatedCommission?.amount || '0',\n      currency: firstSku.estimatedCommission?.currency || firstSku.price?.currency || '',\n      nextPageToken: orderResp?.data?.nextPageToken || '',\n    },\n  };\n});"
+      },
+      "id": "lingtu-pipeline-normalize",
+      "name": "4. Normalize Commission & Output Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1480,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger (Replace with Daily Schedule)": {
+      "main": [
+        [
+          {
+            "node": "Set Pipeline Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Pipeline Window": {
+      "main": [
+        [
+          {
+            "node": "1. List Authorized TikTok Shops",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. List Authorized TikTok Shops": {
+      "main": [
+        [
+          {
+            "node": "2. Extract Creator Affiliate Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Extract Creator Affiliate Orders": {
+      "main": [
+        [
+          {
+            "node": "3. Fetch Daily Shop Performance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Fetch Daily Shop Performance": {
+      "main": [
+        [
+          {
+            "node": "4. Normalize Commission & Output Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateSource": "https://ailingtu.com/en/guides/tiktok-shop-affiliate-data-pipeline-rest-api",
+    "openApiVersion": "1.14.0"
+  },
+  "tags": [
+    {
+      "name": "LINGTU AI"
+    },
+    {
+      "name": "TikTok Shop"
+    },
+    {
+      "name": "Data Pipeline"
+    }
+  ]
+}
