@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### 🛒 [TikTok Shop Multi-Account Commerce Publishing Workflows](./workflows/tiktok-shop-commerce-publisher/)
+
+Five n8n workflows covering bulk TikTok Shop shoppable video publishing, 1–15 image shoppable photo carousels, Google Sheets AI-assisted publishing, TikTok Business comment auto-reply/moderation, and affiliate order data extraction across 22 global markets. Includes [API request examples and local JSON verification](./workflows/tiktok-shop-commerce-publisher/DEMO.md).
+
+**Key Features**: Built-in n8n nodes only, presigned media upload, two-step `create` → `submit` scheduling, showcase partial-error handling (`data.errors[]`), cursor-paginated comment moderation
+
+**Tech Stack**: n8n built-in nodes + [LINGTU AI OpenAPI 3.1](https://ailingtu.com/en/openapi) (optional Google Sheets + OpenAI-compatible LLM for the Sheets workflow). A [LINGTU AI](https://ailingtu.com/en) account (`x-api-key`) is required; a Free tier (3 accounts, 0 publishing credits) and paid plans are available. MIT-licensed upstream repo at [JanineZheng/n8n-tiktok-shop-workflows](https://github.com/JanineZheng/n8n-tiktok-shop-workflows).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:

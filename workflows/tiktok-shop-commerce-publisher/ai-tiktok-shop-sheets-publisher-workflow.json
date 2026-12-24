@@ -1,0 +1,1310 @@
+{
+  "name": "AI-Powered TikTok Shop Video & 1–15 Photo Publisher (Google Sheets + OpenAI + Slack)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "# AI-Powered TikTok Shop Video & Photo Carousel Publisher\n\n## Who's it for\nCross-border TikTok Shop sellers, affiliate creator matrices, and MCN/TSP teams scaling shoppable **short videos** and **1–15 image photo carousels** across 22 global markets (US, Brazil, UK, 13 European markets, Mexico, Japan, and Southeast Asia).\n\n## What this workflow automates\n1. **Reads a Google Sheets campaign queue** on a schedule and filters rows marked `READY`.\n2. **Uses OpenAI + Structured Output Parser** to localize native captions and <=30-char product anchor titles per market (e.g., `pt-BR`, `en-US`, `es-MX`, `de-DE`) and score compliance risk.\n3. **Enforces deterministic TikTok Shop guardrails** in JavaScript—blocking off-platform redirect claims before touching the API.\n4. **Verifies creator OAuth & auto-adds affiliate showcase products** when `product_source = SHOWCASE`.\n5. **Routes by format**: schedules **1–15 image shoppable photo carousels** directly (no video pre-check wait) or runs **hash-deduplicated presigned MP4 upload + shoppable video scheduling**.\n6. **Polls async platform status, writes results back to Google Sheets, and notifies Slack.**\n\n## Required Google Sheet columns (`CampaignQueue`)\n`row_number`, `status` (`READY`), `media_type` (`VIDEO` or `PHOTO`), `creator_id`, `product_id`, `product_source` (`SHOP` or `SHOWCASE`), `product_name`, `selling_points`, `target_market`, `target_language`, `scheduled_tz`, `scheduled_at_iso`, `media_url`, `photo_file_ids`, `file_name`, `file_size`, `file_hash`, `post_id`, `ai_anchor_title`, `ai_caption`, `notes`, `synced_at`\n\n## Setup (4 credentials)\n1. **Google Sheets OAuth2** — Connect your campaign spreadsheet.\n2. **OpenAI API** — Connect `gpt-4o-mini` (or swap for any n8n chat model).\n3. **Header Auth (`LINGTU AI OpenAPI`)** — Generate a key at https://app.ailingtu.com/manage/api-keys and set Header Name `x-api-key` (never attach it to the binary `PUT` storage upload node).\n4. **Slack API** — Select your operations alert channel.\n\nFull OpenAPI 3.1 reference (52 REST endpoints): https://ailingtu.com/en/openapi",
+        "height": 840,
+        "width": 520,
+        "color": 7
+      },
+      "id": "ai-tt-note-overview",
+      "name": "Sticky Note — Overview & Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger & Campaign Queue (Google Sheets)\nRuns every 2 hours (or manually for testing), reads `CampaignQueue`, keeps only rows where `status = READY`, and loops one campaign at a time to stay safely within API rate limits.",
+        "height": 520,
+        "width": 1120,
+        "color": 4
+      },
+      "id": "ai-tt-note-stage1",
+      "name": "Sticky Note — Stage 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. AI Localization & Compliance Guardrails\nGenerates a market-native TikTok Shop caption and <=30-char product anchor title using **OpenAI + Structured Output Parser**, then applies deterministic JS guardrails to strip off-platform redirects and quarantine `HIGH` risk rows before calling TikTok Shop APIs.",
+        "height": 760,
+        "width": 960,
+        "color": 6
+      },
+      "id": "ai-tt-note-stage2",
+      "name": "Sticky Note — Stage 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Creator OAuth Check & Showcase Auto-Sync\nVerifies valid `TIKTOK_SHOP_CREATOR` OAuth status via `GET /openapi/creatorAccount/pageList`. When `product_source = SHOWCASE`, automatically adds the SKU to the creator showcase via `POST /openapi/tiktokshop/creatorAccount/product/addToShowcase` before publishing.",
+        "height": 520,
+        "width": 860,
+        "color": 5
+      },
+      "id": "ai-tt-note-stage3",
+      "name": "Sticky Note — Stage 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Compliance Hold Branch\nRows flagged `HIGH` risk by AI or JS guardrails never call the publishing API. They are marked `NEEDS_REVIEW` in Google Sheets and sent to Slack for human approval.",
+        "height": 300,
+        "width": 620,
+        "color": 1
+      },
+      "id": "ai-tt-note-compliance",
+      "name": "Sticky Note — Compliance Hold",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Dual-Format Router (1–15 Photo Carousel vs. Shoppable Video)\n- **PHOTO branch:** Schedules `MULTI_PHOTO_ONE_ANCHOR` (1–15 confirmed image IDs + product anchor) directly with **no video pre-check wait**.\n- **VIDEO branch:** Checks hash deduplication via `POST /openapi/file/presign`; downloads and uploads binary MP4 only when `isNew = true`, confirms the file, then schedules the shoppable video.",
+        "height": 760,
+        "width": 1860,
+        "color": 2
+      },
+      "id": "ai-tt-note-stage4",
+      "name": "Sticky Note — Stage 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3120,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Async Platform Verification\nNormalizes `postId` from either branch, waits 30 seconds for TikTok Shop ingestion, polls `GET /openapi/creatorPost/detail`, and verifies acceptance (`code = 0`).",
+        "height": 520,
+        "width": 1120,
+        "color": 3
+      },
+      "id": "ai-tt-note-stage5",
+      "name": "Sticky Note — Stage 5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5040,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 6. Sheet Writeback & Slack Reporting\nWrites `SCHEDULED` (with `post_id` and AI copy) or `FAILED` back to the exact Google Sheets row, posts a Slack notification, and loops to the next campaign.",
+        "height": 620,
+        "width": 700,
+        "color": 4
+      },
+      "id": "ai-tt-note-stage6",
+      "name": "Sticky Note — Stage 6",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        6220,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "ai-tt-schedule-trigger",
+      "name": "Schedule Trigger (Every 2 Hours)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        60,
+        80
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "ai-tt-manual-trigger",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "CampaignQueue",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "ai-tt-sheets-read",
+      "name": "Read Pending Campaign Queue",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        340,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "filter-ready-status",
+              "leftValue": "={{ String($json.status || '').trim().toUpperCase() }}",
+              "rightValue": "READY",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ai-tt-filter-ready",
+      "name": "Keep READY Rows Only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "ai-tt-loop-campaigns",
+      "name": "Loop One Campaign at a Time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        880,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Product name: {{ $json.product_name }}\nKey selling points: {{ $json.selling_points }}\nTarget market: {{ $json.target_market || 'US' }}\nTarget language: {{ $json.target_language || 'English' }}\nFormat: {{ $json.media_type || 'VIDEO' }}\n\nWrite a native, compliant TikTok Shop product anchor title (strictly <= 30 characters, no ALL CAPS shouting, no emojis or forbidden symbols) and an engaging short-form commerce caption with a clear hook, benefit, and 3-5 relevant hashtags in the target language. Never include off-platform redirects (WhatsApp, Telegram, external URLs, link in bio) or unverified medical/guaranteed-income claims. Classify complianceRisk as LOW, MEDIUM, or HIGH.",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a senior TikTok Shop e-commerce localization copywriter and compliance reviewer. Return strictly valid structured JSON matching the requested schema."
+            }
+          ]
+        }
+      },
+      "id": "ai-tt-chain-copywriter",
+      "name": "AI Commerce Copywriter",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1280,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "id": "ai-tt-openai-model",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"anchorTitle\": \"Mini Portable Juicer Cup\",\n  \"postCaption\": \"Fresh smoothies anywhere in 30 seconds. Tap the orange cart below to grab yours today! #tiktokshop #kitchenfinds #portableblender\",\n  \"complianceRisk\": \"LOW\",\n  \"complianceReason\": \"Compliant product demo copy with no off-platform links or exaggerated claims.\"\n}"
+      },
+      "id": "ai-tt-output-parser",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        1460,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const row = $('Loop One Campaign at a Time').first().json;\nconst aiRaw = $input.first().json;\nconst ai = aiRaw.output || aiRaw;\n\nconst forbiddenPattern = /(whatsapp|wa\\.me|telegram|t\\.me|link\\s+in\\s+bio|dm\\s+me|http:\\/\\/|https:\\/\\/|100%\\s+cure|guaranteed\\s+income)/i;\n\nconst cleanAnchor = String(ai.anchorTitle || row.product_name || 'Shoppable Product')\n  .replace(/[\\r\\n]+/g, ' ')\n  .replace(/[【】★☆◆◇■□●○※]/g, '')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .slice(0, 30);\n\nconst cleanCaption = String(ai.postCaption || row.product_name || '')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .slice(0, 2000);\n\nconst hasForbiddenText = forbiddenPattern.test(cleanAnchor) || forbiddenPattern.test(cleanCaption);\nconst risk = hasForbiddenText\n  ? 'HIGH'\n  : String(ai.complianceRisk || 'LOW').trim().toUpperCase();\n\nconst reason = hasForbiddenText\n  ? 'Blocked by deterministic guardrail: detected off-platform redirect or prohibited claim.'\n  : String(ai.complianceReason || 'Passed automated copy checks.');\n\nconst mediaType = String(row.media_type || 'VIDEO').trim().toUpperCase() === 'PHOTO' ? 'PHOTO' : 'VIDEO';\nconst productSource = String(row.product_source || 'SHOP').trim().toUpperCase() === 'SHOWCASE' ? 'SHOWCASE' : 'SHOP';\n\nconst photoFileIds = String(row.photo_file_ids || '')\n  .split(',')\n  .map((id) => id.trim())\n  .filter(Boolean)\n  .slice(0, 15);\n\nconst parsedSchedule = row.scheduled_at_iso ? Date.parse(String(row.scheduled_at_iso)) : NaN;\nconst scheduledAt = Number.isFinite(parsedSchedule) && parsedSchedule > Date.now()\n  ? parsedSchedule\n  : Date.now() + 4 * 3600 * 1000;\n\nconst hasRequiredMedia = mediaType === 'PHOTO'\n  ? photoFileIds.length >= 1\n  : Boolean(row.media_url && row.file_hash);\n\nconst canPublish = risk !== 'HIGH' && Boolean(row.creator_id) && Boolean(row.product_id) && hasRequiredMedia;\nconst finalReason = !hasRequiredMedia\n  ? `Missing required ${mediaType} asset fields in Google Sheet row.`\n  : reason;\n\nreturn [{\n  json: {\n    rowNumber: row.row_number,\n    creatorId: String(row.creator_id || '').trim(),\n    productId: String(row.product_id || '').trim(),\n    productSource,\n    productName: String(row.product_name || '').trim(),\n    targetMarket: String(row.target_market || 'US').trim(),\n    mediaType,\n    anchorTitle: cleanAnchor,\n    postCaption: cleanCaption,\n    complianceRisk: risk,\n    complianceReason: finalReason,\n    canPublish,\n    scheduledAt,\n    scheduledTz: String(row.scheduled_tz || 'America/Sao_Paulo').trim(),\n    mediaUrl: String(row.media_url || '').trim(),\n    fileName: String(row.file_name || 'commerce-video.mp4').trim(),\n    contentType: String(row.content_type || 'video/mp4').trim(),\n    fileSize: Number(row.file_size || 0),\n    fileHash: String(row.file_hash || '').trim(),\n    photoFileIds,\n    primaryPhotoFileId: photoFileIds[0] || ''\n  }\n}];"
+      },
+      "id": "ai-tt-code-guardrail",
+      "name": "Enforce Anchor & Compliance Guardrails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1620,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-can-publish",
+              "leftValue": "={{ $json.canPublish }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ai-tt-if-compliance",
+      "name": "Passed Compliance Check?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1900,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "CampaignQueue",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Enforce Anchor & Compliance Guardrails').item.json.rowNumber }}",
+            "status": "NEEDS_REVIEW",
+            "ai_anchor_title": "={{ $('Enforce Anchor & Compliance Guardrails').item.json.anchorTitle }}",
+            "ai_caption": "={{ $('Enforce Anchor & Compliance Guardrails').item.json.postCaption }}",
+            "notes": "={{ $('Enforce Anchor & Compliance Guardrails').item.json.complianceReason }}",
+            "synced_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ]
+        },
+        "options": {}
+      },
+      "id": "ai-tt-sheet-review",
+      "name": "Flag Row NEEDS_REVIEW",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2260,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "=:warning: *TikTok Shop Compliance Hold* (Row {{ $('Enforce Anchor & Compliance Guardrails').item.json.rowNumber }})\n*Product:* {{ $('Enforce Anchor & Compliance Guardrails').item.json.productName }} ({{ $('Enforce Anchor & Compliance Guardrails').item.json.targetMarket }})\n*Reason:* {{ $('Enforce Anchor & Compliance Guardrails').item.json.complianceReason }}\n*Action:* Review and update row status to `READY` after editing.",
+        "otherOptions": {}
+      },
+      "id": "ai-tt-slack-review",
+      "name": "Alert Slack (Compliance Hold)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2540,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.ailingtu.com/openapi/creatorAccount/pageList",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "pageSize",
+              "value": "20"
+            },
+            {
+              "name": "pageNumber",
+              "value": "1"
+            },
+            {
+              "name": "valid",
+              "value": "true"
+            },
+            {
+              "name": "authSource",
+              "value": "TIKTOK_SHOP_CREATOR"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ai-tt-verify-creator",
+      "name": "Verify Authorized Creator",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2260,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-showcase-source",
+              "leftValue": "={{ $('Enforce Anchor & Compliance Guardrails').item.json.productSource }}",
+              "rightValue": "SHOWCASE",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ai-tt-if-showcase",
+      "name": "Sync to Affiliate Showcase?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2520,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.ailingtu.com/openapi/tiktokshop/creatorAccount/product/addToShowcase",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ creatorId: $('Enforce Anchor & Compliance Guardrails').item.json.creatorId, addType: 'PRODUCT_ID', productIds: [$('Enforce Anchor & Compliance Guardrails').item.json.productId] }) }}",
+        "options": {}
+      },
+      "id": "ai-tt-add-showcase",
+      "name": "Add Product to Creator Showcase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2800,
+        80
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-photo-format",
+              "leftValue": "={{ $('Enforce Anchor & Compliance Guardrails').item.json.mediaType }}",
+              "rightValue": "PHOTO",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ai-tt-route-media",
+      "name": "Route by Media Type (PHOTO vs VIDEO)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3180,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.ailingtu.com/openapi/creatorPost/create",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ businessId: $('Enforce Anchor & Compliance Guardrails').item.json.primaryPhotoFileId, businessType: 'FILE', creatorId: $('Enforce Anchor & Compliance Guardrails').item.json.creatorId, title: $('Enforce Anchor & Compliance Guardrails').item.json.postCaption, platform: 'TIKTOK_SHOP', mediaType: 'PHOTO', scheduledAt: $('Enforce Anchor & Compliance Guardrails').item.json.scheduledAt, scheduledTz: $('Enforce Anchor & Compliance Guardrails').item.json.scheduledTz, tiktokShopPhoto: { postType: 'MULTI_PHOTO_ONE_ANCHOR', businessIds: $('Enforce Anchor & Compliance Guardrails').item.json.photoFileIds, productLinks: [{ productId: $('Enforce Anchor & Compliance Guardrails').item.json.productId, title: $('Enforce Anchor & Compliance Guardrails').item.json.anchorTitle, source: $('Enforce Anchor & Compliance Guardrails').item.json.productSource }] } }) }}",
+        "options": {}
+      },
+      "id": "ai-tt-schedule-photo",
+      "name": "Schedule 1–15 Photo Carousel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3960,
+        -60
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.ailingtu.com/openapi/file/presign",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fileName: $('Enforce Anchor & Compliance Guardrails').item.json.fileName, contentType: $('Enforce Anchor & Compliance Guardrails').item.json.contentType, size: $('Enforce Anchor & Compliance Guardrails').item.json.fileSize, hash: $('Enforce Anchor & Compliance Guardrails').item.json.fileHash }) }}",
+        "options": {}
+      },
+      "id": "ai-tt-presign-video",
+      "name": "Request Presigned Video Upload",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3440,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-video-isnew",
+              "leftValue": "={{ $json.data.isNew }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ai-tt-if-isnew",
+      "name": "Needs Binary Upload?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3700,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Enforce Anchor & Compliance Guardrails').item.json.mediaUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "ai-tt-fetch-mp4",
+      "name": "Fetch Source MP4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3960,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Request Presigned Video Upload').item.json.data.uploadUrl }}",
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "ai-tt-put-mp4",
+      "name": "PUT Video to Presigned URL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4220,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.ailingtu.com/openapi/file/confirm",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fileId: $('Request Presigned Video Upload').item.json.data.fileId }) }}",
+        "options": {}
+      },
+      "id": "ai-tt-confirm-mp4",
+      "name": "Confirm Uploaded Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4480,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.ailingtu.com/openapi/creatorPost/create",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ businessId: $('Request Presigned Video Upload').item.json.data.fileId, businessType: 'FILE', creatorId: $('Enforce Anchor & Compliance Guardrails').item.json.creatorId, title: $('Enforce Anchor & Compliance Guardrails').item.json.postCaption, platform: 'TIKTOK_SHOP', mediaType: 'VIDEO', scheduledAt: $('Enforce Anchor & Compliance Guardrails').item.json.scheduledAt, scheduledTz: $('Enforce Anchor & Compliance Guardrails').item.json.scheduledTz, tiktokShop: { preCheck: false, isAiGenerated: false, productInfo: { productId: $('Enforce Anchor & Compliance Guardrails').item.json.productId, title: $('Enforce Anchor & Compliance Guardrails').item.json.anchorTitle, source: $('Enforce Anchor & Compliance Guardrails').item.json.productSource } } }) }}",
+        "options": {}
+      },
+      "id": "ai-tt-schedule-video",
+      "name": "Schedule Shoppable Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4760,
+        260
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "norm-post-id",
+              "name": "postId",
+              "value": "={{ $json.data?.postId || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "norm-api-code",
+              "name": "apiCode",
+              "value": "={{ $json.code ?? -1 }}",
+              "type": "number"
+            },
+            {
+              "id": "norm-api-msg",
+              "name": "apiMessage",
+              "value": "={{ $json.message || $json.error?.message || 'Unknown publishing response' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ai-tt-normalize-post",
+      "name": "Extract Post ID & API Status",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5100,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "id": "ai-tt-wait-sync",
+      "name": "Wait 30s for Platform Sync",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5360,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.ailingtu.com/openapi/creatorPost/detail",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "postId",
+              "value": "={{ $('Extract Post ID & API Status').item.json.postId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ai-tt-poll-status",
+      "name": "Poll TikTok Shop Post Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5620,
+        160
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-code-zero",
+              "leftValue": "={{ Number($json.code ?? -1) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "check-postid-present",
+              "leftValue": "={{ Boolean($('Extract Post ID & API Status').item.json.postId) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ai-tt-if-accepted",
+      "name": "Accepted by TikTok Shop?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5900,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "CampaignQueue",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Enforce Anchor & Compliance Guardrails').item.json.rowNumber }}",
+            "status": "SCHEDULED",
+            "post_id": "={{ $('Extract Post ID & API Status').item.json.postId }}",
+            "ai_anchor_title": "={{ $('Enforce Anchor & Compliance Guardrails').item.json.anchorTitle }}",
+            "ai_caption": "={{ $('Enforce Anchor & Compliance Guardrails').item.json.postCaption }}",
+            "notes": "={{ 'Platform status: ' + ($json.data?.status || 'SCHEDULED') }}",
+            "synced_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ]
+        },
+        "options": {}
+      },
+      "id": "ai-tt-sheet-success",
+      "name": "Update Sheet (SCHEDULED)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        6300,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "=:white_check_mark: *TikTok Shop Post Scheduled* ({{ $('Enforce Anchor & Compliance Guardrails').item.json.mediaType }})\n*Product:* {{ $('Enforce Anchor & Compliance Guardrails').item.json.productName }} ({{ $('Enforce Anchor & Compliance Guardrails').item.json.targetMarket }})\n*Anchor:* {{ $('Enforce Anchor & Compliance Guardrails').item.json.anchorTitle }}\n*Post ID:* `{{ $('Extract Post ID & API Status').item.json.postId }}`\n*Timezone:* {{ $('Enforce Anchor & Compliance Guardrails').item.json.scheduledTz }}",
+        "otherOptions": {}
+      },
+      "id": "ai-tt-slack-success",
+      "name": "Notify Slack (Scheduled)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        6580,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "CampaignQueue",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Enforce Anchor & Compliance Guardrails').item.json.rowNumber }}",
+            "status": "FAILED",
+            "ai_anchor_title": "={{ $('Enforce Anchor & Compliance Guardrails').item.json.anchorTitle }}",
+            "ai_caption": "={{ $('Enforce Anchor & Compliance Guardrails').item.json.postCaption }}",
+            "notes": "={{ $('Extract Post ID & API Status').item.json.apiMessage || $json.message || 'Publish check failed' }}",
+            "synced_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ]
+        },
+        "options": {}
+      },
+      "id": "ai-tt-sheet-failed",
+      "name": "Update Sheet (FAILED)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        6300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "=:x: *TikTok Shop Publish Failed* (Row {{ $('Enforce Anchor & Compliance Guardrails').item.json.rowNumber }})\n*Product:* {{ $('Enforce Anchor & Compliance Guardrails').item.json.productName }} ({{ $('Enforce Anchor & Compliance Guardrails').item.json.mediaType }})\n*Error:* {{ $('Extract Post ID & API Status').item.json.apiMessage || $json.message || 'Verify creator OAuth or SKU availability' }}",
+        "otherOptions": {}
+      },
+      "id": "ai-tt-slack-failed",
+      "name": "Notify Slack (Publish Error)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        6580,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (Every 2 Hours)": {
+      "main": [
+        [
+          {
+            "node": "Read Pending Campaign Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Pending Campaign Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Pending Campaign Queue": {
+      "main": [
+        [
+          {
+            "node": "Keep READY Rows Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep READY Rows Only": {
+      "main": [
+        [
+          {
+            "node": "Loop One Campaign at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop One Campaign at a Time": {
+      "main": [
+        [],
+        [
+          {
+            "node": "AI Commerce Copywriter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Commerce Copywriter",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Commerce Copywriter",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Commerce Copywriter": {
+      "main": [
+        [
+          {
+            "node": "Enforce Anchor & Compliance Guardrails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enforce Anchor & Compliance Guardrails": {
+      "main": [
+        [
+          {
+            "node": "Passed Compliance Check?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Passed Compliance Check?": {
+      "main": [
+        [
+          {
+            "node": "Verify Authorized Creator",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Flag Row NEEDS_REVIEW",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flag Row NEEDS_REVIEW": {
+      "main": [
+        [
+          {
+            "node": "Alert Slack (Compliance Hold)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Slack (Compliance Hold)": {
+      "main": [
+        [
+          {
+            "node": "Loop One Campaign at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Authorized Creator": {
+      "main": [
+        [
+          {
+            "node": "Sync to Affiliate Showcase?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync to Affiliate Showcase?": {
+      "main": [
+        [
+          {
+            "node": "Add Product to Creator Showcase",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Route by Media Type (PHOTO vs VIDEO)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Product to Creator Showcase": {
+      "main": [
+        [
+          {
+            "node": "Route by Media Type (PHOTO vs VIDEO)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Media Type (PHOTO vs VIDEO)": {
+      "main": [
+        [
+          {
+            "node": "Schedule 1–15 Photo Carousel",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Request Presigned Video Upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule 1–15 Photo Carousel": {
+      "main": [
+        [
+          {
+            "node": "Extract Post ID & API Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Presigned Video Upload": {
+      "main": [
+        [
+          {
+            "node": "Needs Binary Upload?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Binary Upload?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Source MP4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Schedule Shoppable Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Source MP4": {
+      "main": [
+        [
+          {
+            "node": "PUT Video to Presigned URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PUT Video to Presigned URL": {
+      "main": [
+        [
+          {
+            "node": "Confirm Uploaded Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Uploaded Video": {
+      "main": [
+        [
+          {
+            "node": "Schedule Shoppable Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Shoppable Video": {
+      "main": [
+        [
+          {
+            "node": "Extract Post ID & API Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Post ID & API Status": {
+      "main": [
+        [
+          {
+            "node": "Wait 30s for Platform Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30s for Platform Sync": {
+      "main": [
+        [
+          {
+            "node": "Poll TikTok Shop Post Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll TikTok Shop Post Status": {
+      "main": [
+        [
+          {
+            "node": "Accepted by TikTok Shop?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accepted by TikTok Shop?": {
+      "main": [
+        [
+          {
+            "node": "Update Sheet (SCHEDULED)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Sheet (FAILED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Sheet (SCHEDULED)": {
+      "main": [
+        [
+          {
+            "node": "Notify Slack (Scheduled)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Slack (Scheduled)": {
+      "main": [
+        [
+          {
+            "node": "Loop One Campaign at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Sheet (FAILED)": {
+      "main": [
+        [
+          {
+            "node": "Notify Slack (Publish Error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Slack (Publish Error)": {
+      "main": [
+        [
+          {
+            "node": "Loop One Campaign at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateSource": "https://ailingtu.com/en/guides/n8n-tiktok-shop-automation-blueprint",
+    "openApiVersion": "1.14.0"
+  },
+  "tags": [
+    {
+      "name": "AI"
+    },
+    {
+      "name": "TikTok Shop"
+    },
+    {
+      "name": "Google Sheets"
+    },
+    {
+      "name": "OpenAI"
+    },
+    {
+      "name": "Slack"
+    }
+  ]
+}
