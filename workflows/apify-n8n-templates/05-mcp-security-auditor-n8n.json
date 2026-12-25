@@ -1,0 +1,251 @@
+{
+  "name": "05 MCP Config Security Gate (Apify apify-mcp-security-auditor)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "18b2a196-cc02-5bd8-b08d-e012655f14d7",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "84781993-d71d-5560-86bf-6e09287f1718",
+              "name": "targets",
+              "value": "={{ [\"modelcontextprotocol/servers\", \"https://example.com/.well-known/mcp.json\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "5e1ba713-230b-5b36-811a-c385a8d23e7b",
+              "name": "maxConcurrency",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "977c7ce2-c97f-50c7-8a96-0a5e31fb3eff",
+              "name": "timeoutSeconds",
+              "value": 12,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "570462be-7710-57a8-b0a7-32992a3f865c",
+      "name": "Inputs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/0xnut6~apify-mcp-security-auditor/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ \"Bearer \" + $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  \"targets\": Array.isArray($json.targets) ? $json.targets : [\"modelcontextprotocol/servers\", \"https://example.com/.well-known/mcp.json\"],\n  \"maxConcurrency\": Number.isFinite(Number($json.maxConcurrency)) ? Number($json.maxConcurrency) : 5,\n  \"timeoutSeconds\": Number.isFinite(Number($json.timeoutSeconds)) ? Number($json.timeoutSeconds) : 12\n}) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "93bb1a8c-c9a3-596d-abdc-b8cfaa468b94",
+      "name": "Run Apify apify-mcp-security-auditor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Flatten each MCP config audit into a CI / security-report row.\nconst rows = [];\nfor (const item of $input.all()) {\n  const r = item.json;\n  const sev = r.severityCounts || {};\n  const route = (r.status === 'ok' && r.pass_ci === true) ? 'pass' : 'fail';\n  rows.push({ json: {\n    target: r.target ?? '',\n    target_type: r.targetType ?? '',\n    status: r.status ?? '',\n    servers: Array.isArray(r.servers) ? r.servers.join(', ') : '',\n    server_count: r.serverCount ?? 0,\n    risk_score: r.risk_score ?? null,\n    grade: r.grade ?? '',\n    pass_ci: r.pass_ci === true,\n    finding_count: r.findingCount ?? 0,\n    critical: sev.critical ?? 0,\n    high: sev.high ?? 0,\n    medium: sev.medium ?? 0,\n    low: sev.low ?? 0,\n    top_findings: Array.isArray(r.findings) ? r.findings.slice(0, 5).map((f) => (f && typeof f === 'object') ? ((f.severity ? '[' + f.severity + '] ' : '') + (f.title || f.message || f.id || JSON.stringify(f))) : String(f)).join(' | ') : '',\n    remediation: Array.isArray(r.remediation) ? r.remediation.join(' | ') : '',\n    error: r.error ?? '',\n    charged: Boolean(r.charged),\n    route,\n  }});\n}\nreturn rows;"
+      },
+      "id": "037d79ee-3ae2-54be-b3df-6b7dff74af4b",
+      "name": "Format Rows (Sheet / CRM ready)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7487bbc3-e953-5f1b-81c4-6b7b93d2a5b5",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "pass",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "28917058-c41e-52b7-812f-1119a74ded44",
+      "name": "Route Results",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "3a194d38-30ed-5c18-a0af-b00eebcf7603",
+      "name": "Passed CI",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "00c42d9d-3330-5440-a1b4-b5580cab2a86",
+      "name": "Failed CI / Errors (alert)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 05 MCP Config Security Gate (Apify apify-mcp-security-auditor)\n\n### How it works\nManual Trigger starts the run. The **Inputs** node holds the sample MCP targets. **Run Apify apify-mcp-security-auditor** calls the Actor synchronously and statically audits each MCP config for tool poisoning, prompt-injection patterns, leaked secrets and unpinned packages, then returns pass/fail with findings. **Format Rows** flattens each audit into Sheet / report-ready columns. **Route Results** sends clean configs to **Passed CI** and failed or errored audits to **Failed CI / Errors**.\n\n### Setup steps\n1. Get your Apify API token (Apify Console > Settings > API & Integrations) and set the environment variable **APIFY_TOKEN** on your n8n. The HTTP Request node sends the header \\`Authorization = {{ \"Bearer \" + $env.APIFY_TOKEN }}\\`. No token is stored in this file.\n   **Header Auth alternative:** if your n8n blocks $env in expressions, set the HTTP Request node Authentication to *Generic Credential Type > Header Auth*, create a credential: Name \\`Authorization\\` and Value \\`Bearer <your token>\\`, then remove the Authorization header parameter.\n2. Open the **Inputs** node and replace the sample values. Edit the 'targets' list: each item is a raw mcp.json snippet, 'owner/repo', a GitHub URL, or a public mcp.json URL.\n3. Click **Execute workflow**, then connect **Failed CI / Errors** to Slack or email for alerting.\n\n**Actor:** MCP Security Auditor: Tool Poisoning, Prompt Injection, Leaked Secrets & Unpinned Packages\nhttps://apify.com/0xnut6/apify-mcp-security-auditor\n**Endpoint:** POST https://api.apify.com/v2/acts/0xnut6~apify-mcp-security-auditor/run-sync-get-dataset-items (synchronous, returns dataset items as a JSON array)\n\n**Accepted input fields (Actor input schema):**\n- targets (array)\n- maxConcurrency (integer, min 1, max 20)\n- timeoutSeconds (number, min 3, max 30)\nRequired: none\n\n**Cost:** Pay-Per-Event, about 0.001 USD per completed audit-result (see the live Store page for current pricing). Failed or invalid inputs are not charged.\n\nMore tools: https://nutty230.gumroad.com/",
+        "height": 1000,
+        "width": 720,
+        "color": 4
+      },
+      "id": "02b8d278-895c-53cf-8c3b-f1a1057c6df0",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -840
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inputs": {
+      "main": [
+        [
+          {
+            "node": "Run Apify apify-mcp-security-auditor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify apify-mcp-security-auditor": {
+      "main": [
+        [
+          {
+            "node": "Format Rows (Sheet / CRM ready)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Rows (Sheet / CRM ready)": {
+      "main": [
+        [
+          {
+            "node": "Route Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Results": {
+      "main": [
+        [
+          {
+            "node": "Passed CI",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failed CI / Errors (alert)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "apify"
+    },
+    {
+      "name": "0xnut6"
+    },
+    {
+      "name": "apify-mcp-security-auditor"
+    }
+  ]
+}

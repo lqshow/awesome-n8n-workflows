@@ -1,0 +1,257 @@
+{
+  "name": "03 B2B Website Tech & Contact Enrichment (Apify apify-website-tech-contact-extractor)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c2b42575-a8df-56d4-985b-cef1a20b5488",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6ece424b-0318-5ed3-a8d3-58422fa742e2",
+              "name": "urls",
+              "value": "={{ [\"https://stripe.com\", \"https://apify.com\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "7f4c8b2b-04c7-5067-bb3e-f30503ad566f",
+              "name": "probeCommercialPaths",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "c6ffbc78-bbfe-52fa-871f-7a764cccd403",
+              "name": "maxConcurrency",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "ffe941b5-a3bd-5374-81d9-31b487e0c730",
+              "name": "timeoutSeconds",
+              "value": 12,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9cb6fea6-b00c-5ddc-b37b-b6f56ecd85cd",
+      "name": "Inputs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/0xnut6~apify-website-tech-contact-extractor/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ \"Bearer \" + $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  \"urls\": Array.isArray($json.urls) ? $json.urls : [\"https://stripe.com\", \"https://apify.com\"],\n  \"probeCommercialPaths\": typeof $json.probeCommercialPaths === 'boolean' ? $json.probeCommercialPaths : true,\n  \"maxConcurrency\": Number.isFinite(Number($json.maxConcurrency)) ? Number($json.maxConcurrency) : 5,\n  \"timeoutSeconds\": Number.isFinite(Number($json.timeoutSeconds)) ? Number($json.timeoutSeconds) : 12\n}) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "417aea87-5b78-5704-9576-ceb98c754178",
+      "name": "Run Apify apify-website-tech-contact-extractor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Flatten each enriched website into a B2B lead row for CRM / Sheets.\nconst rows = [];\nfor (const item of $input.all()) {\n  const r = item.json;\n  const links = r.commercialLinks || {};\n  const social = r.socialProfiles || {};\n  const emails = Array.isArray(r.contactEmails) ? r.contactEmails : [];\n  const route = (r.status === 'ok' && (emails.length > 0 || Object.keys(social).length > 0)) ? 'lead' : 'no_contact';\n  rows.push({ json: {\n    domain: r.domain ?? '',\n    url: r.finalUrl || r.url || '',\n    status: r.status ?? '',\n    http_status: r.httpStatus ?? null,\n    title: r.title ?? '',\n    description: r.description ?? '',\n    tech_stack: Array.isArray(r.techStack) ? r.techStack.join(', ') : '',\n    pricing_url: links.pricing ?? '',\n    contact_url: links.contact ?? '',\n    careers_url: links.careers ?? '',\n    llms_txt_url: links.llmsTxt ?? '',\n    linkedin: social.linkedin ?? '',\n    twitter_x: social.twitter || social.x || '',\n    github: social.github ?? '',\n    contact_emails: emails.join(', '),\n    primary_email: emails[0] ?? '',\n    error: r.error ?? '',\n    charged: Boolean(r.charged),\n    route,\n  }});\n}\nreturn rows;"
+      },
+      "id": "7f1de6d2-97d4-5d3c-8f94-0caa1eb94294",
+      "name": "Format Rows (Sheet / CRM ready)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "18b73cb4-fe96-54d0-84e4-7cf8631051e0",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "lead",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7ea85cfe-7bbe-5277-847b-303db2b685d9",
+      "name": "Route Results",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "cf4f8002-e5ec-54ab-9336-4ed8e7c4aba9",
+      "name": "Leads With Public Contact",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "165790a0-219f-5d65-9c98-ccf57917b342",
+      "name": "No Public Contact Found",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 03 B2B Website Tech & Contact Enrichment (Apify apify-website-tech-contact-extractor)\n\n### How it works\nManual Trigger starts the run. The **Inputs** node holds the sample website list. **Run Apify apify-website-tech-contact-extractor** calls the Actor synchronously and detects each site's tech stack, pricing signals and publicly listed contact details such as emails, phone numbers and social profiles. **Format Rows** flattens each site into Sheet / CRM-ready columns. **Route Results** sends sites with a public contact to **Leads With Public Contact** and the rest to **No Public Contact Found**.\n\n### Setup steps\n1. Get your Apify API token (Apify Console > Settings > API & Integrations) and set the environment variable **APIFY_TOKEN** on your n8n. The HTTP Request node sends the header \\`Authorization = {{ \"Bearer \" + $env.APIFY_TOKEN }}\\`. No token is stored in this file.\n   **Header Auth alternative:** if your n8n blocks $env in expressions, set the HTTP Request node Authentication to *Generic Credential Type > Header Auth*, create a credential: Name \\`Authorization\\` and Value \\`Bearer <your token>\\`, then remove the Authorization header parameter.\n2. Open the **Inputs** node and replace the sample values. Edit the 'urls' list with website URLs or bare domains to enrich.\n3. Click **Execute workflow**, then send **Leads With Public Contact** to your CRM and keep **No Public Contact Found** for other outreach channels.\n\n**Actor:** Website Tech Stack, Pricing & Contact Extractor\nhttps://apify.com/0xnut6/apify-website-tech-contact-extractor\n**Endpoint:** POST https://api.apify.com/v2/acts/0xnut6~apify-website-tech-contact-extractor/run-sync-get-dataset-items (synchronous, returns dataset items as a JSON array)\n\n**Accepted input fields (Actor input schema):**\n- urls (array)\n- probeCommercialPaths (boolean)\n- maxConcurrency (integer, min 1, max 20)\n- timeoutSeconds (number, min 3, max 30)\nRequired: none\n\n**Cost:** Pay-Per-Event, about 0.001 USD per completed extract-result (see the live Store page for current pricing). Failed or invalid inputs are not charged.\n\nMore tools: https://nutty230.gumroad.com/",
+        "height": 1000,
+        "width": 720,
+        "color": 4
+      },
+      "id": "3879c414-6c8a-5eee-befe-21f1ef6b8e3a",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -840
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inputs": {
+      "main": [
+        [
+          {
+            "node": "Run Apify apify-website-tech-contact-extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify apify-website-tech-contact-extractor": {
+      "main": [
+        [
+          {
+            "node": "Format Rows (Sheet / CRM ready)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Rows (Sheet / CRM ready)": {
+      "main": [
+        [
+          {
+            "node": "Route Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Results": {
+      "main": [
+        [
+          {
+            "node": "Leads With Public Contact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Public Contact Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "apify"
+    },
+    {
+      "name": "0xnut6"
+    },
+    {
+      "name": "apify-website-tech-contact-extractor"
+    }
+  ]
+}
