@@ -1,0 +1,263 @@
+{
+  "name": "02 Shopify Competitor Store Intel (Apify apify-shopify-store-intel)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f5bedcff-95a8-5747-9234-122e8d1dcf3f",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9f99676d-1ab5-5839-a146-d4a95a279a58",
+              "name": "urls",
+              "value": "={{ [\"https://www.allbirds.com\", \"https://www.gymshark.com\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "de69c470-0c45-577d-98b9-ed95267d2262",
+              "name": "maxProductsSample",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "15fd90ea-ac59-559b-8286-06aee9be8d26",
+              "name": "productLimit",
+              "value": 250,
+              "type": "number"
+            },
+            {
+              "id": "336b0ef4-6b74-5256-9c7f-1c63b5452f55",
+              "name": "maxConcurrency",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "646c4a80-d2f2-5b38-bd86-101c5fb7aaee",
+              "name": "timeoutSeconds",
+              "value": 12,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c23639b0-cadd-52c6-badd-4787f3aa70ab",
+      "name": "Inputs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/0xnut6~apify-shopify-store-intel/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ \"Bearer \" + $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  \"urls\": Array.isArray($json.urls) ? $json.urls : [\"https://www.allbirds.com\", \"https://www.gymshark.com\"],\n  \"maxProductsSample\": Number.isFinite(Number($json.maxProductsSample)) ? Number($json.maxProductsSample) : 10,\n  \"productLimit\": Number.isFinite(Number($json.productLimit)) ? Number($json.productLimit) : 250,\n  \"maxConcurrency\": Number.isFinite(Number($json.maxConcurrency)) ? Number($json.maxConcurrency) : 5,\n  \"timeoutSeconds\": Number.isFinite(Number($json.timeoutSeconds)) ? Number($json.timeoutSeconds) : 12\n}) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "eab2a52d-fe34-5ecd-8a15-5a5c671463ff",
+      "name": "Run Apify apify-shopify-store-intel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Flatten each store record into a competitor-tracking row for Sheets / CRM.\nconst rows = [];\nconst names = (arr) => Array.isArray(arr) ? arr.map((x) => (x && x.name) ? x.name : String(x)).join(', ') : '';\nfor (const item of $input.all()) {\n  const r = item.json;\n  const p = r.priceStats || {};\n  const inv = r.inventoryStats || {};\n  const route = (r.status === 'ok' && r.isShopify) ? 'shopify' : 'other';\n  rows.push({ json: {\n    domain: r.domain ?? '',\n    url: r.finalUrl || r.url || '',\n    status: r.status ?? '',\n    is_shopify: Boolean(r.isShopify),\n    store_name: r.storeName ?? '',\n    currency: r.currency ?? '',\n    theme: r.themeName ?? '',\n    detected_apps: Array.isArray(r.detectedApps) ? r.detectedApps.join(', ') : '',\n    products_fetched: r.productCountFetched ?? 0,\n    collections_fetched: r.collectionCountFetched ?? 0,\n    min_price: p.minPrice ?? null,\n    median_price: p.medianPrice ?? null,\n    mean_price: p.meanPrice ?? null,\n    max_price: p.maxPrice ?? null,\n    avg_discount_pct: p.avgDiscountPct ?? null,\n    in_stock_product_ratio: inv.inStockProductRatio ?? null,\n    top_vendors: names(r.topVendors),\n    top_product_types: names(r.topProductTypes),\n    error: r.error ?? '',\n    charged: Boolean(r.charged),\n    route,\n  }});\n}\nreturn rows;"
+      },
+      "id": "5008bcc3-7cc1-58e6-a967-05e6037c81ac",
+      "name": "Format Rows (Sheet / CRM ready)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6c2f88e4-b4c5-5603-8d9d-028712b2a238",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "shopify",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6b9b8253-3b5d-514f-933d-440249bb1b16",
+      "name": "Route Results",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "b5fc078d-0cd6-5ecf-a323-0e9bc7ed4c05",
+      "name": "Shopify Stores (intel rows)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "081be3ba-75b1-551a-bb37-3475dc2a5008",
+      "name": "Not Shopify / Unreachable",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 02 Shopify Competitor Store Intel (Apify apify-shopify-store-intel)\n\n### How it works\nManual Trigger starts the run. The **Inputs** node holds the sample storefront URLs. **Run Apify apify-shopify-store-intel** calls the Actor synchronously and reads each store's public catalog to summarize product count, price range, vendors and price spread. **Format Rows** flattens each store into Sheet / CRM-ready columns. **Route Results** sends Shopify stores to **Shopify Stores** and non-Shopify or unreachable URLs to **Not Shopify / Unreachable** for review.\n\n### Setup steps\n1. Get your Apify API token (Apify Console > Settings > API & Integrations) and set the environment variable **APIFY_TOKEN** on your n8n. The HTTP Request node sends the header \\`Authorization = {{ \"Bearer \" + $env.APIFY_TOKEN }}\\`. No token is stored in this file.\n   **Header Auth alternative:** if your n8n blocks $env in expressions, set the HTTP Request node Authentication to *Generic Credential Type > Header Auth*, create a credential: Name \\`Authorization\\` and Value \\`Bearer <your token>\\`, then remove the Authorization header parameter.\n2. Open the **Inputs** node and replace the sample values. Edit the 'urls' list with Shopify storefront URLs or domains; 'urls' is required by this Actor.\n3. Click **Execute workflow**, then send **Shopify Stores** to a competitor tracking sheet and check **Not Shopify / Unreachable** for bad URLs.\n\n**Actor:** Shopify Store & Product Pricing Intelligence Extractor\nhttps://apify.com/0xnut6/apify-shopify-store-intel\n**Endpoint:** POST https://api.apify.com/v2/acts/0xnut6~apify-shopify-store-intel/run-sync-get-dataset-items (synchronous, returns dataset items as a JSON array)\n\n**Accepted input fields (Actor input schema):**\n- urls (array)\n- maxProductsSample (integer, min 1, max 50)\n- productLimit (integer, min 10, max 250)\n- maxConcurrency (integer, min 1, max 20)\n- timeoutSeconds (number, min 3, max 60)\nRequired: urls\n\n**Cost:** Pay-Per-Event, about 0.001 USD per completed extract-store (see the live Store page for current pricing). Failed or invalid inputs are not charged.\n\nMore tools: https://nutty230.gumroad.com/",
+        "height": 1000,
+        "width": 720,
+        "color": 4
+      },
+      "id": "d73f1d0e-7604-5d87-ba91-41b8bb87dd07",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -840
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inputs": {
+      "main": [
+        [
+          {
+            "node": "Run Apify apify-shopify-store-intel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify apify-shopify-store-intel": {
+      "main": [
+        [
+          {
+            "node": "Format Rows (Sheet / CRM ready)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Rows (Sheet / CRM ready)": {
+      "main": [
+        [
+          {
+            "node": "Route Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Results": {
+      "main": [
+        [
+          {
+            "node": "Shopify Stores (intel rows)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Shopify / Unreachable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "apify"
+    },
+    {
+      "name": "0xnut6"
+    },
+    {
+      "name": "apify-shopify-store-intel"
+    }
+  ]
+}

@@ -1,0 +1,263 @@
+{
+  "name": "04 AI Readiness / GEO Lead Audit (Apify apify-ai-readiness-geo-auditor)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "98b77582-845b-5356-9567-433451c24075",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3287856d-14af-52ed-869f-a12dce2684b7",
+              "name": "urls",
+              "value": "={{ [\"https://apify.com\", \"https://stripe.com\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "ad906017-10f6-5f56-8e35-dd74447d8046",
+              "name": "checkWellKnown",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "40f2cc02-178c-5b16-8eed-be152550fd46",
+              "name": "checkPromptInjection",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "a1725d2a-449d-5f8b-aecd-77f290830d44",
+              "name": "maxConcurrency",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "4190336b-5c0a-5eb4-a07d-52030c621b04",
+              "name": "timeoutSeconds",
+              "value": 12,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5b54d634-137d-5e4d-ab0f-e9e268f933f4",
+      "name": "Inputs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/0xnut6~apify-ai-readiness-geo-auditor/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ \"Bearer \" + $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  \"urls\": Array.isArray($json.urls) ? $json.urls : [\"https://apify.com\", \"https://stripe.com\"],\n  \"checkWellKnown\": typeof $json.checkWellKnown === 'boolean' ? $json.checkWellKnown : true,\n  \"checkPromptInjection\": typeof $json.checkPromptInjection === 'boolean' ? $json.checkPromptInjection : true,\n  \"maxConcurrency\": Number.isFinite(Number($json.maxConcurrency)) ? Number($json.maxConcurrency) : 5,\n  \"timeoutSeconds\": Number.isFinite(Number($json.timeoutSeconds)) ? Number($json.timeoutSeconds) : 12\n}) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "24993601-a640-5859-8187-d0338b43086f",
+      "name": "Run Apify apify-ai-readiness-geo-auditor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Flatten each AI-readiness audit into a lead / report row.\nconst rows = [];\nfor (const item of $input.all()) {\n  const r = item.json;\n  const grade = r.grade || '';\n  const crawlers = r.aiCrawlers || {};\n  const weak = ['C', 'D', 'F'].includes(grade);\n  const route = weak ? 'opportunity' : 'healthy';\n  rows.push({ json: {\n    domain: r.domain ?? '',\n    url: r.url ?? '',\n    status: r.status ?? '',\n    ai_readiness_score: r.aiReadinessScore ?? null,\n    grade,\n    llms_txt_present: Boolean(r.llmsTxt && r.llmsTxt.present),\n    ai_crawlers_allowed: crawlers.allowedCount ?? null,\n    ai_crawlers_checked: crawlers.totalChecked ?? null,\n    blocked_bots: Array.isArray(crawlers.blockedBots) ? crawlers.blockedBots.join(', ') : '',\n    mcp_json_present: Boolean(r.wellKnown && r.wellKnown.mcpJson),\n    top_fixes: Array.isArray(r.topFixes) ? r.topFixes.map((f) => (f && typeof f === 'object') ? (f.fix || f.title || JSON.stringify(f)) : String(f)).join(' | ') : '',\n    outreach_angle: weak ? 'Low AI-search readiness: offer a GEO / llms.txt fix' : '',\n    error: r.error ?? '',\n    charged: Boolean(r.charged),\n    route,\n  }});\n}\nreturn rows;"
+      },
+      "id": "0901c25f-5b64-559e-91ec-319767b2b8dd",
+      "name": "Format Rows (Sheet / CRM ready)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f1550fb7-7e3b-5f66-a6a1-2012622c6185",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "opportunity",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dd8a6be6-b71c-55dc-893d-f9aa0ae21538",
+      "name": "Route Results",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "da979fad-51a5-5e75-8ca0-640e61136cb2",
+      "name": "Outreach Opportunities (grade C/D/F)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "fda01e29-6006-59f8-baec-43be63659738",
+      "name": "Healthy (grade A/B or unscored)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 04 AI Readiness / GEO Lead Audit (Apify apify-ai-readiness-geo-auditor)\n\n### How it works\nManual Trigger starts the run. The **Inputs** node holds the sample website list. **Run Apify apify-ai-readiness-geo-auditor** calls the public Actor synchronously and scores how ready each site is for AI search and generative engine optimization (GEO), including llms.txt, structured data and prompt-injection exposure, then assigns a letter grade. **Format Rows** flattens each audit into Sheet / CRM-ready columns. **Route Results** sends grade C/D/F sites to **Outreach Opportunities** and grade A/B or unscored sites to **Healthy**.\n\n### Setup steps\n1. Get your Apify API token (Apify Console > Settings > API & Integrations) and set the environment variable **APIFY_TOKEN** on your n8n. The HTTP Request node sends the header \\`Authorization = {{ \"Bearer \" + $env.APIFY_TOKEN }}\\`. No token is stored in this file.\n   **Header Auth alternative:** if your n8n blocks $env in expressions, set the HTTP Request node Authentication to *Generic Credential Type > Header Auth*, create a credential: Name \\`Authorization\\` and Value \\`Bearer <your token>\\`, then remove the Authorization header parameter.\n2. Open the **Inputs** node and replace the sample values. Edit the 'urls' list with websites to audit for AI-search / GEO readiness.\n3. Click **Execute workflow**, then use **Outreach Opportunities** as a prospect list for GEO or SEO services.\n\n**Actor:** AI Readiness, GEO, llms.txt & Prompt-Injection Website Auditor\nhttps://apify.com/0xnut6/apify-ai-readiness-geo-auditor\n**Endpoint:** POST https://api.apify.com/v2/acts/0xnut6~apify-ai-readiness-geo-auditor/run-sync-get-dataset-items (synchronous, returns dataset items as a JSON array)\n\n**Accepted input fields (Actor input schema):**\n- urls (array)\n- checkWellKnown (boolean)\n- checkPromptInjection (boolean)\n- maxConcurrency (integer, min 1, max 20)\n- timeoutSeconds (number, min 3, max 30)\nRequired: none\n\n**Cost:** Pay-Per-Event, about 0.0005 USD per completed audit-result (see the live Store page for current pricing). Failed or invalid inputs are not charged.\n\nMore tools: https://nutty230.gumroad.com/",
+        "height": 1000,
+        "width": 720,
+        "color": 4
+      },
+      "id": "a92279b8-5ece-57cf-97f7-d7d30193fc29",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -840
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inputs": {
+      "main": [
+        [
+          {
+            "node": "Run Apify apify-ai-readiness-geo-auditor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify apify-ai-readiness-geo-auditor": {
+      "main": [
+        [
+          {
+            "node": "Format Rows (Sheet / CRM ready)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Rows (Sheet / CRM ready)": {
+      "main": [
+        [
+          {
+            "node": "Route Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Results": {
+      "main": [
+        [
+          {
+            "node": "Outreach Opportunities (grade C/D/F)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Healthy (grade A/B or unscored)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "apify"
+    },
+    {
+      "name": "0xnut6"
+    },
+    {
+      "name": "apify-ai-readiness-geo-auditor"
+    }
+  ]
+}

@@ -62,6 +62,15 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+
+### [Apify n8n Automation Templates](./workflows/apify-n8n-templates/)
+
+Five MIT n8n workflows that call public Pay-Per-Event Apify Actors for lead-list email hygiene (MX, SPF, DMARC, disposable and typo checks), Shopify store intel, website tech and contact extraction, AI-readiness (GEO) audits, and MCP config security checks. Each workflow flattens the Actor dataset into sheet-ready rows and splits the results into two output branches.
+
+**Key Features**: Import-ready JSON, Header Auth or environment token (no token in the files), synchronous Apify dataset response, clean vs review routing
+
+**Tech Stack**: n8n built-in nodes + Apify Pay-Per-Event Actors. Upstream: [kentsmallt/apify-n8n-templates](https://github.com/kentsmallt/apify-n8n-templates).
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
