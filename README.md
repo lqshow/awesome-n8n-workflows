@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Weekly call booking review](./workflows/call-booking-review/)
+
+Try ten fictional events for eight calls. One duplicate delivery leaves the count unchanged, while a later booking moves the result from two to three booked requests out of five.
+
+**Key Features**: Latest outcome per call, conflicting event detection, unbooked reasons and a separate list of calls to review. [Expected output](./workflows/call-booking-review/expected.json)
+
+**Tech Stack**: n8n Manual Trigger + JavaScript Code nodes. No credentials or external APIs.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
