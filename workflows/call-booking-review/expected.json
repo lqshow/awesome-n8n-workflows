@@ -1,0 +1,14 @@
+{
+  "summary": "3 of 5 new requests booked (60%).",
+  "distinctCalls": 8,
+  "unbooked": [
+    "C245 · No slot available",
+    "C247 · Awaiting reply"
+  ],
+  "otherCalls": 2,
+  "review": [
+    "C248"
+  ],
+  "duplicateEventsIgnored": 1,
+  "statusChanges": 1
+}

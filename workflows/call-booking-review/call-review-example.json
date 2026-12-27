@@ -1,0 +1,108 @@
+{
+  "name": "Call review • Keep retries out of booking counts",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "986bb468-f051-4ac4-9f7f-3662ecebadd0",
+      "name": "Try sample",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        300,
+        300
+      ],
+      "notes": "Click once to run the local example.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Synthetic records from a single week at one branch.\nconst calls = [\n  {\n    \"callId\": \"C241\",\n    \"eventId\": \"ev-61\",\n    \"updatedAt\": \"2026-12-14T08:14:00-05:00\",\n    \"intent\": \"service\",\n    \"result\": \"booked\"\n  },\n  {\n    \"callId\": \"C242\",\n    \"eventId\": \"ev-62\",\n    \"updatedAt\": \"2026-12-14T11:36:00-05:00\",\n    \"intent\": \"service\",\n    \"result\": \"pending\"\n  },\n  {\n    \"callId\": \"C243\",\n    \"eventId\": \"ev-63\",\n    \"updatedAt\": \"2026-12-15T09:22:00-05:00\",\n    \"intent\": \"vendor\",\n    \"result\": \"na\"\n  },\n  {\n    \"callId\": \"C244\",\n    \"eventId\": \"ev-64\",\n    \"updatedAt\": \"2026-12-16T10:10:00-05:00\",\n    \"intent\": \"service\",\n    \"result\": \"booked\"\n  },\n  {\n    \"callId\": \"C245\",\n    \"eventId\": \"ev-65\",\n    \"updatedAt\": \"2026-12-17T13:42:00-05:00\",\n    \"intent\": \"service\",\n    \"result\": \"no_slot\"\n  },\n  {\n    \"callId\": \"C246\",\n    \"eventId\": \"ev-66\",\n    \"updatedAt\": \"2026-12-18T08:55:00-05:00\",\n    \"intent\": \"existing\",\n    \"result\": \"na\"\n  },\n  {\n    \"callId\": \"C247\",\n    \"eventId\": \"ev-67\",\n    \"updatedAt\": \"2026-12-19T10:06:00-05:00\",\n    \"intent\": \"service\",\n    \"result\": \"pending\"\n  },\n  {\n    \"callId\": \"C248\",\n    \"eventId\": \"ev-68\",\n    \"updatedAt\": \"2026-12-20T15:31:00-05:00\",\n    \"intent\": \"unknown\",\n    \"result\": \"na\"\n  },\n  {\n    \"callId\": \"C241\",\n    \"eventId\": \"ev-61\",\n    \"updatedAt\": \"2026-12-14T08:14:00-05:00\",\n    \"intent\": \"service\",\n    \"result\": \"booked\"\n  },\n  {\n    \"callId\": \"C242\",\n    \"eventId\": \"ev-69\",\n    \"updatedAt\": \"2026-12-20T17:15:00-05:00\",\n    \"intent\": \"service\",\n    \"result\": \"booked\"\n  }\n];\nreturn calls.map(json=>({json}));"
+      },
+      "id": "39a8e710-2848-412b-8bec-9ac542270a74",
+      "name": "Ten fictional events",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        300
+      ],
+      "notes": "8 calls. One retry and one later booking.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// For the bundled fixture only. Group by call ID before counting bookings.\nconst latest = new Map();\nconst seen = new Map();\nconst times = new Set();\nlet revisions = 0, repeats = 0;\nfor(const {json:r} of $input.all()) {\n  if(!/^C[0-9]{3}$/.test(r.callId)||!/^ev-[0-9]{2}$/.test(r.eventId)||!Number.isFinite(Date.parse(r.updatedAt))) throw Error(\"Check sample identifiers and dates\");\n  const stamp=JSON.stringify([r.callId,r.updatedAt,r.intent,r.result]);\n  if(seen.has(r.eventId)) {\n    if(seen.get(r.eventId)!==stamp) throw Error(\"Same event ID, different content. Review before counting.\");\n    repeats++;\n    continue;\n  }\n  seen.set(r.eventId,stamp);\n  const key=r.callId+\"|\"+Date.parse(r.updatedAt);\n  if(times.has(key)) throw Error(\"Check simultaneous updates\");\n  times.add(key);\n  const old=latest.get(r.callId);\n  if(old) {\n    revisions++;\n    if(Date.parse(old.updatedAt)>Date.parse(r.updatedAt)) continue;\n  }\n  latest.set(r.callId,{callId:r.callId,updatedAt:r.updatedAt,intent:r.intent,result:r.result});\n}\nreturn [{json:{calls:[...latest.values()],repeats,revisions}}];"
+      },
+      "id": "c4e326b4-1d17-4620-ae56-ee397119deb0",
+      "name": "One outcome per call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        300
+      ],
+      "notes": "Reject ID conflicts. Keep the latest event.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const data = $input.first().json;\nconst pending = [], review = [];\nconst why = {price:\"Price\",area:\"Outside area\",no_slot:\"No slot available\",pending:\"Awaiting reply\",declined:\"Declined\"};\nlet booked=0, other=0;\nfor (const r of data.calls) {\n  if(r.intent===\"service\"&&r.result===\"booked\") booked++;\n  else if(r.intent===\"service\"&&Object.hasOwn(why,r.result)) pending.push(r.callId+\" · \"+why[r.result]);\n  else if([\"vendor\",\"existing\",\"other\"].includes(r.intent)&&r.result===\"na\") other++;\n  else review.push(r.callId);\n}\nconst jobs=booked+pending.length;\nconst rate=jobs?Math.round(booked*100/jobs):null;\nconst summary=jobs?booked+\" of \"+jobs+\" new requests booked (\"+rate+\"%).\":\"No confirmed new requests.\";\nreturn [{json:{summary,distinctCalls:data.calls.length,unbooked:pending.sort(),otherCalls:other,review:review.sort(),duplicateEventsIgnored:data.repeats,statusChanges:data.revisions}}];"
+      },
+      "id": "fd190fb9-38e3-4510-9578-cfb24c539930",
+      "name": "Weekly report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        300
+      ],
+      "notes": "Check 3 of 5 booked, 2 unbooked, 1 unclear.",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Try sample": {
+      "main": [
+        [
+          {
+            "node": "Ten fictional events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ten fictional events": {
+      "main": [
+        [
+          {
+            "node": "One outcome per call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One outcome per call": {
+      "main": [
+        [
+          {
+            "node": "Weekly report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
