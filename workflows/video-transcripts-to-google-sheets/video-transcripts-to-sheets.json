@@ -1,0 +1,427 @@
+{
+  "name": "Video Transcripts → Google Sheets (pegton/video-transcripts)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6f1c2a10-4b7e-4d21-9a01-000000000001",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 7,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "6f1c2a10-4b7e-4d21-9a01-000000000002",
+      "name": "Schedule Trigger (disabled)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        420
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "combineFilters": "AND",
+        "options": {}
+      },
+      "id": "6f1c2a10-4b7e-4d21-9a01-000000000003",
+      "name": "Read Sheet Rows",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Keep only rows that have a video_url and an empty status, then batch the URLs.\nconst MAX_URLS_PER_RUN = 10; // synchronous Apify calls wait at most 300 s; keep batches small\nconst rows = $input.all().map((item) => item.json);\nconst seen = new Set();\nconst videoUrls = [];\nfor (const row of rows) {\n  const url = String(row.video_url ?? '').trim();\n  const status = String(row.status ?? '').trim();\n  if (!url || status !== '') continue;\n  if (seen.has(url)) continue;\n  seen.add(url);\n  videoUrls.push(url);\n}\nif (videoUrls.length === 0) {\n  return [];\n}\nconst batches = [];\nfor (let i = 0; i < videoUrls.length; i += MAX_URLS_PER_RUN) {\n  batches.push({ json: { videoUrls: videoUrls.slice(i, i + MAX_URLS_PER_RUN) } });\n}\nreturn batches;"
+      },
+      "id": "6f1c2a10-4b7e-4d21-9a01-000000000004",
+      "name": "Batch Pending URLs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/pegton~video-transcripts/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ videoUrls: $json.videoUrls, outputFormats: [\"text\", \"segments\", \"srt\"], includeHook: true, hookSeconds: 3, maxChargeUsd: \"0.50\", proxyConfiguration: { useApifyProxy: true } }) }}",
+        "options": {
+          "timeout": 300000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "6f1c2a10-4b7e-4d21-9a01-000000000005",
+      "name": "Transcribe with Apify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_ME",
+          "name": "Apify API token (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Map each dataset row returned by pegton/video-transcripts to one Google Sheets row.\n// n8n splits a JSON array response into one item per element; a single object is kept as-is.\nconst out = [];\nfor (const item of $input.all()) {\n  const raw = item.json;\n  const rows = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : [raw]);\n  for (const r of rows) {\n    if (!r || typeof r !== 'object') continue;\n    const hook = r.hook && typeof r.hook === 'object' ? r.hook : {};\n    const title = r.title || r.caption || '';\n    out.push({\n      json: {\n        video_url: r.inputUrl ?? r.url ?? '',\n        platform: r.platform ?? '',\n        title: String(title).replace(/\\s+/g, ' ').trim(),\n        author: r.authorName ?? '',\n        duration_sec: r.durationSec ?? '',\n        language: r.language ?? '',\n        source: r.source ?? '',\n        hook_3s: hook.text ?? '',\n        hook_type: hook.hookType ?? '',\n        transcript: r.text ?? '',\n        word_count: r.wordCount ?? '',\n        status: r.status ?? '',\n        error_code: r.errorCode ?? '',\n        charged: r.charged === true ? 'true' : (r.charged === false ? 'false' : ''),\n        srt: r.srt ?? '',\n        inputUrl: r.inputUrl ?? '',\n        hook: hook.text ?? '',\n        text: r.text ?? '',\n        wordCount: r.wordCount ?? '',\n        errorCode: r.errorCode ?? '',\n      },\n    });\n  }\n}\nreturn out;"
+      },
+      "id": "6f1c2a10-4b7e-4d21-9a01-000000000006",
+      "name": "Map Transcript Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "video_url": "={{ $json.video_url }}",
+            "status": "={{ $json.status }}",
+            "platform": "={{ $json.platform }}",
+            "title": "={{ $json.title }}",
+            "author": "={{ $json.author }}",
+            "duration_sec": "={{ $json.duration_sec }}",
+            "language": "={{ $json.language }}",
+            "source": "={{ $json.source }}",
+            "hook_3s": "={{ $json.hook_3s }}",
+            "hook_type": "={{ $json.hook_type }}",
+            "transcript": "={{ $json.transcript }}",
+            "word_count": "={{ $json.word_count }}",
+            "error_code": "={{ $json.error_code }}",
+            "charged": "={{ $json.charged }}",
+            "srt": "={{ $json.srt }}"
+          },
+          "matchingColumns": [
+            "video_url"
+          ],
+          "schema": [
+            {
+              "id": "video_url",
+              "displayName": "video_url",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "platform",
+              "displayName": "platform",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "author",
+              "displayName": "author",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "duration_sec",
+              "displayName": "duration_sec",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hook_3s",
+              "displayName": "hook_3s",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hook_type",
+              "displayName": "hook_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "transcript",
+              "displayName": "transcript",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "word_count",
+              "displayName": "word_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_code",
+              "displayName": "error_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "charged",
+              "displayName": "charged",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "srt",
+              "displayName": "srt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "6f1c2a10-4b7e-4d21-9a01-000000000007",
+      "name": "Write Results to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1300,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Video Transcripts → Google Sheets\n\n1. Open **Read Sheet Rows** and **Write Results to Sheet** and select your spreadsheet. Header row: `video_url`, `status` (leave empty for new links).\n2. Create a **Header Auth** credential on **Transcribe with Apify**: Name `Authorization`, Value `Bearer <YOUR_APIFY_TOKEN>`.\n3. Click **Test workflow**.\n\nRows whose `status` is already filled are skipped, so re-running only processes new links.\n\nActor: https://apify.com/pegton/video-transcripts\nEach run is capped at `maxChargeUsd: \"0.50\"`. Failed or invalid URLs cost $0.",
+        "height": 420,
+        "width": 460,
+        "color": 5
+      },
+      "id": "6f1c2a10-4b7e-4d21-9a01-000000000008",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -280
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Sheet Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger (disabled)": {
+      "main": [
+        [
+          {
+            "node": "Read Sheet Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Sheet Rows": {
+      "main": [
+        [
+          {
+            "node": "Batch Pending URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Pending URLs": {
+      "main": [
+        [
+          {
+            "node": "Transcribe with Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe with Apify": {
+      "main": [
+        [
+          {
+            "node": "Map Transcript Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Transcript Rows": {
+      "main": [
+        [
+          {
+            "node": "Write Results to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "active": false
+}
