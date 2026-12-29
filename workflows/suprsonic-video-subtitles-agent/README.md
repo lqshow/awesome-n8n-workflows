@@ -17,7 +17,7 @@ An n8n webhook workflow that accepts a public video URL, downloads the media fil
 ## Dependencies & Setup
 
 1. **n8n** (Cloud or self-hosted, v1.80+).
-2. **Suprsonic API Key**: Create an account at [suprsonic.ai](https://suprsonic.ai/integrations/n8n) (includes 25 free credits on signup; optional non-expiring credit packs start at $9 / 500 credits, no monthly subscription required).
+2. **Suprsonic API Key**: Create an account at [suprsonic.ai](https://suprsonic.ai/integrations/n8n) (includes 25 free credits on signup; optional prepaid credit packs start at $9 / 500 credits, no monthly subscription required).
 3. Set the environment variable `SUPRSONIC_API_KEY` on your n8n instance (or swap the HTTP Request nodes for the verified `n8n-nodes-suprsonic` community node).
 4. Import `video-download-transcribe-subtitles.json` in n8n and activate the workflow.
 
