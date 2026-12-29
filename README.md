@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Video Transcripts to Google Sheets](./workflows/video-transcripts-to-google-sheets/)
+
+Batch-transcribe YouTube, TikTok, Instagram Reels and Facebook videos from a Google Sheet and write the transcript, 3-second hook, word count and SRT back to the same row. Uses existing captions first and Whisper AI when a video has no captions. Includes a [verified 4-video demo output](./workflows/video-transcripts-to-google-sheets/sample_output.csv).
+
+**Key Features**: Google Sheets as input and output, skips rows that already have a status, batches up to 10 URLs per request, per-run cost cap (`maxChargeUsd`), optional daily Schedule Trigger, built-in n8n nodes only
+
+**Tech Stack**: n8n built-in nodes + Google Sheets + [pegton/video-transcripts on Apify](https://apify.com/pegton/video-transcripts) (Apify account required; $0.005 per captions transcript, $0.01 per started 2 minutes of Whisper AI). MIT.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
