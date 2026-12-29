@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "1.0.0",
+  "mcpServer": {
+    "name": "global-b2b-compliance-mcp",
+    "version": "1.0.0",
+    "repository": "https://github.com/ldc861117/global-b2b-compliance-mcp",
+    "release": "https://github.com/ldc861117/global-b2b-compliance-mcp/releases/tag/v1.0.0",
+    "stdio": {
+      "command": "npx",
+      "args": ["-y", "github:ldc861117/global-b2b-compliance-mcp"],
+      "auth": "none (zero-key)"
+    },
+    "remoteStreamableHttp": {
+      "url": "https://mcp.apify.com?tools=D38qmpKHwbjgfkySR",
+      "apifyStore": "https://apify.com/andy_lyu/global-b2b-fx-vat-regulatory-mcp",
+      "glamaInspector": "https://glama.ai/mcp/servers/ldc861117/global-b2b-compliance-mcp"
+    }
+  },
+  "n8nOfficialTemplate": {
+    "templateId": 26394,
+    "title": "Validate VAT, FX rates and tariffs with EU VIES, Brazil BCB and US Fed Register",
+    "url": "https://n8n.io/workflows/26394-validate-vat-fx-rates-and-tariffs-with-eu-vies-brazil-bcb-and-us-fed-register/",
+    "apiMetadataUrl": "https://api.n8n.io/api/templates/workflows/26394",
+    "nodeCount": 21,
+    "stickyNotes": 4,
+    "nodeToMcpToolMapping": [
+      {
+        "n8nNode": "Brazil BCB PTAX OData (Direct)",
+        "mcpTool": "get_brazil_bcb_ptax",
+        "source": "Banco Central do Brasil PTAX OData API"
+      },
+      {
+        "n8nNode": "EU VIES VAT Check (Direct)",
+        "mcpTool": "validate_eu_vies_vat",
+        "source": "European Commission VIES REST API"
+      },
+      {
+        "n8nNode": "US Federal Register API v1 (Direct)",
+        "mcpTool": "search_us_federal_register",
+        "source": "US Federal Register API v1"
+      },
+      {
+        "n8nNode": "Fallback via Apify Compliance MCP",
+        "mcpTool": "get_brazil_bcb_ptax | validate_eu_vies_vat | search_us_federal_register",
+        "source": "https://mcp.apify.com?tools=D38qmpKHwbjgfkySR"
+      }
+    ]
+  }
+}

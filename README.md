@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### 🧾 [Global B2B VAT, FX & Tariff Compliance Bridge (n8n #26394)](./workflows/global-b2b-compliance-mcp-bridge/)
+
+Official [n8n #26394](https://n8n.io/workflows/26394-validate-vat-fx-rates-and-tariffs-with-eu-vies-brazil-bcb-and-us-fed-register/) workflow and zero-key MCP bridge for EU VIES VAT validation, Brazil Central Bank (BCB) PTAX official FX lookup, US Federal Register tariff audit, and Mexico DOF queries.
+
+**Key Features**: Official public registry APIs, zero API keys in local stdio mode, 3-second zero-dep Python 3 contract smoke CLI (`v1.0.0`), live [Glama v1.0.0](https://glama.ai/mcp/servers/ldc861117/global-b2b-compliance-mcp) listing
+
+**Tech Stack**: n8n built-in HTTP Request + [global-b2b-compliance-mcp](https://github.com/ldc861117/global-b2b-compliance-mcp) (MIT)
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
