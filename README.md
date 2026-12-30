@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [DACH & EU Compliance Starter Pack](./workflows/dach-eu-compliance-starter-pack/)
+
+Three workflows covering German/DACH KYB (Impressum + EU VIES VAT + DMARC/TLS), XRechnung 3.0.2 / ZUGFeRD 2.3 invoice gating (`01.01.2027`), and weekly BFSG/NIS2/GDPR monitoring.
+
+**Key Features**: Zero hardcoded credentials (`$env.APIFY_TOKEN`), per-node Apify USD budget caps (`$0` start fee), free preview direct XRechnung check, normalized JSON output
+
+**Tech Stack**: [`n8n-nodes-liebreich`](https://github.com/Liebreich-Software/n8n-nodes-liebreich) (MIT) + Apify Store pay-per-event actors (optional) + built-in n8n nodes.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
