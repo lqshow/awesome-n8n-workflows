@@ -1,0 +1,180 @@
+{
+  "name": "Liebreich XRechnung 3.0.2 & ZUGFeRD 2.3 Invoice Gate (01.01.2027 Mandate)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "xrechnung-invoice-gate",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "e2000000-0001-4000-8000-000000000001",
+      "name": "Webhook (Incoming XML)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        180,
+        300
+      ],
+      "webhookId": "xrechnung-gate-v1"
+    },
+    {
+      "parameters": {
+        "operation": "erechnungCheck",
+        "xmlContent": "={{ ($json.body && $json.body.xml) || $json.xml || '' }}",
+        "timeoutSeconds": 30
+      },
+      "id": "e2000000-0002-4000-8000-000000000002",
+      "name": "Liebreich Direct E-Rechnung Check",
+      "type": "n8n-nodes-liebreich.liebreichDirect",
+      "typeVersion": 1,
+      "position": [
+        440,
+        260
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/SvOZaVfn0xan5qBrL/run-sync-get-dataset-items?maxTotalChargeUsd=1",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ xmls: [($json.body && $json.body.xml) || $json.xml || ''] }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "e2000000-0003-4000-8000-000000000003",
+      "name": "Optional Apify XRechnung Bulk (SvOZaVfn0xan5qBrL)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        460
+      ],
+      "disabled": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "e2000000-cond-0001",
+              "leftValue": "={{ Boolean($json.valid ?? ($json.data && $json.data.valid)) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "e2000000-0004-4000-8000-000000000004",
+      "name": "IF Valid E-Invoice",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        700,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  status: 'PASS',\n  mandate: 'XRechnung 3.0.2 / ZUGFeRD 2.3 (EN 16931)',\n  validation: $input.first().json,\n  apifyBulkActor: 'https://apify.com/liebreich-software/xrechnung-zugferd-en16931-validator'\n} }];"
+      },
+      "id": "e2000000-0005-4000-8000-000000000005",
+      "name": "Route PASS",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  status: 'FAIL',\n  validation: $input.first().json,\n  nextSteps: {\n    batch25AutoRepairEur19: 'https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#batch25-root',\n    fixedPrice48hFixEur390: 'https://liebreichsoftware.com/de/e-rechnung-48h-fix/',\n    kositErrorCodes42: 'https://liebreichsoftware.com/tools/de/xrechnung-fehler/',\n    apifyBulkActor: 'https://apify.com/liebreich-software/xrechnung-zugferd-en16931-validator'\n  },\n  taxNotice: 'Final prices per § 19 UStG (no VAT charged).'\n} }];"
+      },
+      "id": "e2000000-0006-4000-8000-000000000006",
+      "name": "Route FAIL (Repair Deep-Links)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (Incoming XML)": {
+      "main": [
+        [
+          {
+            "node": "Liebreich Direct E-Rechnung Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Liebreich Direct E-Rechnung Check": {
+      "main": [
+        [
+          {
+            "node": "IF Valid E-Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Valid E-Invoice": {
+      "main": [
+        [
+          {
+            "node": "Route PASS",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Route FAIL (Repair Deep-Links)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateId": "liebreich-xrechnung-zugferd-invoice-gate-v1",
+    "docsUrl": "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/",
+    "pricingNote": "Free preview direct check included; optional Apify bulk actor ($2/1K, $0 start fee) disabled by default."
+  }
+}
