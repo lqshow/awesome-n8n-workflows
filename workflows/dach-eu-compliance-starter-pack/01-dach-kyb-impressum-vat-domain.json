@@ -14,7 +14,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return [{ json: { domains: 'example.com', vatId: '' } }];"
+        "jsCode": "return [{ json: { domains: 'example.com', vatId: 'DE123456789' } }];"
       },
       "id": "d1000000-0002-4000-8000-000000000002",
       "name": "Set Target Domains",

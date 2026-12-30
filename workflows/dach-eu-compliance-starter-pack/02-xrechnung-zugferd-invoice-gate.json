@@ -53,7 +53,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ xmls: [($json.body && $json.body.xml) || $json.xml || ''] }) }}",
+        "jsonBody": "={{ JSON.stringify({ xmlInvoices: [($json.body && $json.body.xml) || $json.xml || ''] }) }}",
         "options": {
           "timeout": 120000
         }
@@ -79,7 +79,7 @@
           "conditions": [
             {
               "id": "e2000000-cond-0001",
-              "leftValue": "={{ Boolean($json.valid ?? ($json.data && $json.data.valid)) }}",
+              "leftValue": "={{ Boolean($json.validEn16931 ?? $json.valid ?? ($json.data && ($json.data.validEn16931 ?? $json.data.valid))) }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",

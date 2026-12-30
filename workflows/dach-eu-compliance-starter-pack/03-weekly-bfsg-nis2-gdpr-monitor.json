@@ -41,10 +41,10 @@
       "parameters": {
         "resource": "pulse",
         "operation": "barrierPulse",
-        "domains": "={{ $json.domains }}",
         "memorySize": "256",
         "maxTotalChargeUsd": 2,
-        "runTimeoutSeconds": 180
+        "runTimeoutSeconds": 180,
+        "urls": "={{ String($json.domains || '').split(/[\\s,;]+/).filter(Boolean).map(d => d.startsWith('http') ? d : 'https://' + d).join('\\n') }}"
       },
       "id": "f3000000-0003-4000-8000-000000000003",
       "name": "BarrierPulse BFSG (I9inds8rM7Cb3SioQ)",
@@ -66,10 +66,10 @@
       "parameters": {
         "resource": "pulse",
         "operation": "vendorPulse",
-        "domains": "={{ $json.domains }}",
         "memorySize": "256",
         "maxTotalChargeUsd": 3,
-        "runTimeoutSeconds": 240
+        "runTimeoutSeconds": 240,
+        "vendors": "={{ $json.domains }}"
       },
       "id": "f3000000-0004-4000-8000-000000000004",
       "name": "VendorPulse NIS2 (L5BdAs2uBXRGEkodZ)",
