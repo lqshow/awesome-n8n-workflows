@@ -1,0 +1,83 @@
+{
+  "name": "YouTube playlist to timestamped passages and a review queue",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger-1",
+      "name": "When Clicking Execute",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "transcript",
+        "operation": "batch",
+        "batchSource": "playlist",
+        "batchPlaylist": "REPLACE_WITH_PUBLIC_PLAYLIST_ID",
+        "batchOptions": {
+          "limit": 2,
+          "lang": "en,auto",
+          "format": "json",
+          "strip_noise": true,
+          "chunk_tokens": 512,
+          "overlap_tokens": 64,
+          "include_segments": false,
+          "stt_fallback": false
+        }
+      },
+      "id": "transcriptfeed-batch-1",
+      "name": "TranscriptFeed Batch Chunks",
+      "type": "n8n-nodes-transcriptfeed.transcriptFeed",
+      "typeVersion": 1,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const batch = $input.first().json;\nif (!Array.isArray(batch.results)) {\n  throw new Error('Expected the results array from a TranscriptFeed batch.');\n}\n\nconst rows = [];\nfor (const result of batch.results) {\n  const transcript = result.transcript;\n  if (result.status !== 'ok' || !transcript?.chunks?.length) {\n    rows.push({ json: {\n      kind: 'review',\n      video_id: result.video_id ?? transcript?.video_id ?? null,\n      reason: result.status === 'ok' ? 'missing_chunks' : result.status,\n    } });\n    continue;\n  }\n  for (const chunk of transcript.chunks) {\n    if (!chunk.text?.trim() || !chunk.timestamp_url || !Number.isFinite(chunk.start)) {\n      rows.push({ json: { kind: 'review', video_id: transcript.video_id, reason: 'missing_citation' } });\n      continue;\n    }\n    rows.push({ json: {\n      kind: 'passage',\n      video_id: transcript.video_id,\n      chapter: chunk.chapter_title ?? null,\n      start_seconds: chunk.start,\n      text: chunk.text,\n      source: chunk.timestamp_url,\n    } });\n  }\n}\nreturn rows;"
+      },
+      "id": "code-flatten-chunks-1",
+      "name": "Separate passages and exceptions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "When Clicking Execute": {
+      "main": [
+        [
+          {
+            "node": "TranscriptFeed Batch Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TranscriptFeed Batch Chunks": {
+      "main": [
+        [
+          {
+            "node": "Separate passages and exceptions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
