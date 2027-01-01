@@ -1,0 +1,145 @@
+{
+    "name": "Google Maps leads with e-mails to Google Sheets (DataRelay)",
+    "nodes": [
+        {
+            "id": "setup-note",
+            "name": "Setup",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [-460, -260],
+            "parameters": {
+                "content": "## Google Maps leads with e-mails to Google Sheets\n\nEvery Monday, find businesses of a type in a city on Google Maps, read the official e-mail and social profiles from each company's own website, and add only new companies with an e-mail to a Google Sheet.\n\n### Setup\n1. Install the **Apify** node (`@apify/n8n-nodes-apify`; on n8n Cloud a verified community node).\n2. In **Run Google Maps Scraper with Emails** create an Apify credential with your API token (Apify Console → Settings → API & Integrations).\n3. Connect Google Sheets in **Append to Google Sheets** and paste your spreadsheet URL (header row: Name, E-mail, All e-mails, Phone, Website, Social profiles, Address, Rating, Reviews, Google Maps, First seen).\n4. Change the Actor input (JSON) in **Run Google Maps Scraper with Emails** – e.g. your own terms.\n5. Activate the workflow.\n\nAbout $0.21 per run (100 new companies with an e-mail; places without one are left out and not charged), capped at $0.50 by *Maximum Cost per Run*.\n\nActor: https://apify.com/datarelay/google-maps-api",
+                "height": 560,
+                "width": 420
+            }
+        },
+        {
+            "id": "step-1",
+            "name": "Schedule",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.2,
+            "parameters": { "rule": { "interval": [{ "field": "weeks", "triggerAtDay": [1], "triggerAtHour": 7 }] } },
+            "position": [0, 0]
+        },
+        {
+            "id": "step-2",
+            "name": "Run Google Maps Scraper with Emails",
+            "type": "@apify/n8n-nodes-apify.apify",
+            "typeVersion": 2,
+            "parameters": {
+                "resource": "Actors",
+                "operation": "Run actor and get dataset",
+                "actorSource": "store",
+                "actorId": { "__rl": true, "mode": "id", "value": "enAGQPe4qJgGtJnH6" },
+                "actorInputMode": "json",
+                "customBody": "{\n  \"searchQueries\": [\n    \"plumber\"\n  ],\n  \"location\": \"Manchester, UK\",\n  \"maxPlaces\": 100,\n  \"includeContacts\": true,\n  \"onlyWithEmail\": true,\n  \"monitorName\": \"integration-plumber-leads\",\n  \"syncMode\": \"newOnly\"\n}",
+                "timeout": 900,
+                "memory": 512,
+                "maxTotalChargeUsd": 0.5
+            },
+            "position": [240, 0]
+        },
+        {
+            "id": "step-3",
+            "name": "Pick columns",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "parameters": {
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "column-1",
+                            "name": "Name",
+                            "value": "={{ ((v) => typeof v === 'string' && /^(?:[=+@]|-(?!\\d+(?:[.,]\\d+)?$))/.test(v) ? \"'\" + v : v)($json.name) }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "column-2",
+                            "name": "E-mail",
+                            "value": "={{ ((v) => typeof v === 'string' && /^(?:[=+@]|-(?!\\d+(?:[.,]\\d+)?$))/.test(v) ? \"'\" + v : v)($json.email) }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "column-3",
+                            "name": "All e-mails",
+                            "value": "={{ ((v) => typeof v === 'string' && /^(?:[=+@]|-(?!\\d+(?:[.,]\\d+)?$))/.test(v) ? \"'\" + v : v)($json.emailsText) }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "column-4",
+                            "name": "Phone",
+                            "value": "={{ ((v) => typeof v === 'string' && /^(?:[=+@]|-(?!\\d+(?:[.,]\\d+)?$))/.test(v) ? \"'\" + v : v)($json.phone) }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "column-5",
+                            "name": "Website",
+                            "value": "={{ ((v) => typeof v === 'string' && /^(?:[=+@]|-(?!\\d+(?:[.,]\\d+)?$))/.test(v) ? \"'\" + v : v)($json.website) }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "column-6",
+                            "name": "Social profiles",
+                            "value": "={{ ((v) => typeof v === 'string' && /^(?:[=+@]|-(?!\\d+(?:[.,]\\d+)?$))/.test(v) ? \"'\" + v : v)($json.socialProfilesText) }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "column-7",
+                            "name": "Address",
+                            "value": "={{ ((v) => typeof v === 'string' && /^(?:[=+@]|-(?!\\d+(?:[.,]\\d+)?$))/.test(v) ? \"'\" + v : v)($json.address) }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "column-8",
+                            "name": "Rating",
+                            "value": "={{ ((v) => typeof v === 'string' && /^(?:[=+@]|-(?!\\d+(?:[.,]\\d+)?$))/.test(v) ? \"'\" + v : v)($json.rating) }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "column-9",
+                            "name": "Reviews",
+                            "value": "={{ ((v) => typeof v === 'string' && /^(?:[=+@]|-(?!\\d+(?:[.,]\\d+)?$))/.test(v) ? \"'\" + v : v)($json.reviewCount) }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "column-10",
+                            "name": "Google Maps",
+                            "value": "={{ ((v) => typeof v === 'string' && /^(?:[=+@]|-(?!\\d+(?:[.,]\\d+)?$))/.test(v) ? \"'\" + v : v)($json.googleMapsUrl) }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "column-11",
+                            "name": "First seen",
+                            "value": "={{ ((v) => typeof v === 'string' && /^(?:[=+@]|-(?!\\d+(?:[.,]\\d+)?$))/.test(v) ? \"'\" + v : v)($json.firstSeenAt) }}",
+                            "type": "string"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "position": [480, 0]
+        },
+        {
+            "id": "step-4",
+            "name": "Append to Google Sheets",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.5,
+            "parameters": {
+                "operation": "append",
+                "documentId": { "__rl": true, "mode": "url", "value": "" },
+                "sheetName": { "__rl": true, "mode": "name", "value": "Sheet1" },
+                "columns": { "mappingMode": "autoMapInputData", "value": {}, "matchingColumns": [], "schema": [] },
+                "options": {}
+            },
+            "position": [720, 0]
+        }
+    ],
+    "connections": {
+        "Schedule": { "main": [[{ "node": "Run Google Maps Scraper with Emails", "type": "main", "index": 0 }]] },
+        "Run Google Maps Scraper with Emails": { "main": [[{ "node": "Pick columns", "type": "main", "index": 0 }]] },
+        "Pick columns": { "main": [[{ "node": "Append to Google Sheets", "type": "main", "index": 0 }]] }
+    },
+    "pinData": {},
+    "settings": { "executionOrder": "v1" },
+    "meta": { "templateCredsSetupCompleted": false }
+}

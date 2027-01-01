@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### 📍 [Google Maps Leads with E-mails to Google Sheets](./workflows/google-maps-leads-to-sheets/)
+
+Every Monday, find businesses of a type in a city on Google Maps, read the e-mail and social profiles from each company's website, and append only new companies with an e-mail to a Google Sheet.
+
+**Key Features**: Weekly schedule, only new companies on each run (no duplicates), e-mails and social profiles from company websites, cost cap per run
+
+**Tech Stack**: n8n + [Apify node](https://www.npmjs.com/package/@apify/n8n-nodes-apify) + [Google Maps Scraper with Emails](https://apify.com/datarelay/google-maps-api) (Apify Actor, priced per result) + Google Sheets
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
