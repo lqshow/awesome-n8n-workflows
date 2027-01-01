@@ -62,6 +62,12 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [YouTube playlist to timestamped passages](./workflows/playlist-citations/)
+
+Prepare caption passages for retrieval and route unavailable videos to a separate review queue. Includes a two-video demo.
+
+**Tech Stack**: n8n, n8n-nodes-transcriptfeed and a metered TranscriptFeed account for live requests.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
