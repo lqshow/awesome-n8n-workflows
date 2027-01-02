@@ -1,0 +1,12 @@
+message_id,received_at,from_email,from_name,mailbox,subject,body
+MSG-001,2026-12-31 08:10,anna.keller@brightworks.example,Anna Keller,billing,Invoice INV-2231 charged twice,"Hi, we were charged twice for invoice INV-2231. Please refund the duplicate payment."
+MSG-002,2026-12-30 09:00,Tom Reed <tom@northgate.example>,Tom Reed,support,URGENT: dashboard outage,"The dashboard is down and login shows an error. We cannot access reports."
+MSG-003,2026-12-31 10:30,li.wei@summit-labs.example,Li Wei,sales,Pricing for enterprise plan,"Could you send a quote and arrange a demo for 40 users?"
+MSG-004,2026-12-29 14:00,maria@oldtown.example,Maria Gomez,support,Complaint about onboarding,"I am very disappointed with the onboarding, this is unacceptable."
+MSG-005,2026-12-31 11:00,deals@promo-blast.example,Promo Team,info,Limited offer just for you,"Click here to unsubscribe or claim your prize."
+MSG-006,2026-12-31 07:45,sam@vipclient.example,Sam Ortiz,support,Question about export,"How do I export the monthly report to PDF?"
+MSG-007,2026-12-31 12:15,jo@partnerhub.example,Jo Park,info,Partnership idea,"We would like to discuss a reseller partnership."
+MSG-008,2026-12-31 12:20,jo@partnerhub.example,Jo Park,info,Partnership idea (resend),"We would like to discuss a reseller partnership."
+MSG-008,2026-12-31 12:25,kim@examplecorp.example,Kim,support,Duplicate id test,"Second copy with same id."
+MSG-009,31/12/2026,bad-address,Kim,support,Bad date and sender,"Hello"
+MSG-010,2026-12-30 16:00,lee@cancelco.example,Lee Chen,support,Cancel our subscription,"We want to cancel our subscription at the end of the month."

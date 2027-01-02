@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Email Triage Lite](./workflows/email-triage-lite/)
+
+Classify exported inbox emails by category and priority with keyword rules, log the results to Google Sheets, and email one digest to the team.
+
+**Key Features**: Eight categories, four priorities, optional mailbox filter, invalid rows reported as data issues.
+
+**Tech Stack**: n8n built-in nodes only + Google Sheets + Gmail. Workflow and documentation are licensed under CC BY 4.0.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
