@@ -1,0 +1,980 @@
+{
+  "name": "Last-Minute Cancellation Waitlist and Slot Filler",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "appointment-cancelled",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-cancel",
+      "name": "Webhook — Appointment Cancelled",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        200
+      ],
+      "webhookId": "demo-appointment-cancelled"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' && !Array.isArray(raw.body) ? raw.body : raw;\nconst c = body.cancellation && typeof body.cancellation === 'object' ? body.cancellation : body;\nconst slotStartRaw = String(c.slot_start || c.start || c.appointment_start || c.slot_time || '').trim();\nconst start = slotStartRaw ? new Date(slotStartRaw) : null;\nconst validStart = Boolean(start && !Number.isNaN(start.getTime()));\nconst slotId = String(c.slot_id || c.appointment_id || '').trim() || (validStart ? 'SLOT-' + start.toISOString() : '');\nconst tz = 'America/New_York';\nconst slotLabel = validStart\n  ? new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(start)\n  : '';\nreturn [{\n  json: {\n    isValidCancellation: Boolean(slotId) && validStart,\n    slotId,\n    slotStart: validStart ? start.toISOString() : '',\n    slotStartMs: validStart ? start.getTime() : null,\n    slotLabel,\n    service: String(c.service || '').trim(),\n    cancelledBy: String(c.customer_name || c.cancelled_by || '').trim(),\n    bookingLinkBase: String(c.booking_link_base || 'https://YOURDOMAIN.com/book').trim(),\n    business: String(c.business_name || 'our team').trim() || 'our team',\n    ownerEmail: String(c.owner_email || 'owner@YOURDOMAIN.com').trim(),\n    receivedAt: new Date().toISOString()\n  }\n}];\n"
+      },
+      "id": "parse-cancel",
+      "name": "Parse Cancellation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "valid-cancel",
+              "leftValue": "={{$json.isValidCancellation}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-valid-cancel",
+      "name": "IF Valid Cancellation?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        680,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WAITLIST_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Waitlist"
+        },
+        "options": {}
+      },
+      "id": "sheets-read",
+      "name": "Sheets — Read Waitlist",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        940,
+        160
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const slot = $('Parse Cancellation').first().json;\nconst rows = $input.all().map(i => i.json || {});\n\n// Offer each open slot to at most this many waitlist entries, earliest to join first.\nconst MAX_OFFERS_PER_SLOT = 3;\n// Do not offer a slot that starts sooner than this many minutes from now.\nconst MIN_NOTICE_MINUTES = 60;\n// A previous offer stops blocking an entry after this many hours.\nconst OFFER_HOLD_HOURS = 24;\n\nconst WAITING = new Set(['', 'waiting', 'waitlist', 'active']);\nconst norm = (v) => String(v ?? '').trim().toLowerCase().replace(/[\\s-]+/g, '_');\nfunction isTruthy(value) {\n  const s = String(value ?? '').trim().toLowerCase();\n  return ['yes', 'y', 'true', '1', 'opted_out', 'opted out', 'stop', 'unsubscribed', 'x'].includes(s);\n}\nfunction ms(v) {\n  const s = String(v ?? '').trim();\n  if (!s) return null;\n  const d = new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(s) ? s + 'T00:00:00-05:00' : s);\n  return Number.isNaN(d.getTime()) ? null : d.getTime();\n}\nfunction ymd(value) {\n  if (value instanceof Date) return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(value);\n  const s = String(value ?? '').trim();\n  const m = s.match(/^(\\d{4}-\\d{2}-\\d{2})$/);\n  if (m) return m[1];\n  const d = new Date(s);\n  return Number.isNaN(d.getTime()) ? null : ymd(d);\n}\n\nif (!slot.isValidCancellation) return [];\nconst now = Date.now();\nif (slot.slotStartMs < now + MIN_NOTICE_MINUTES * 60000) return [];\nconst slotDay = ymd(new Date(slot.slotStartMs));\nconst slotService = norm(slot.service);\n\n// If someone already claimed this slot, do not offer it again.\nif (rows.some(r => String(r.claimed_slot_id || '').trim() === slot.slotId)) return [];\n\nconst candidates = [];\nfor (const row of rows) {\n  const id = String(row.waitlist_id || '').trim();\n  if (!id) continue;\n  const st = norm(row.status);\n  if (!WAITING.has(st) && st !== 'offered') continue; // 'offered' rows are eligible again once the offer hold has expired\n  if (isTruthy(row.opted_out)) continue;\n  if (String(row.offered_slot_id || '').trim() === slot.slotId) continue; // already offered this slot\n  const offeredAt = ms(row.offered_at);\n  if (offeredAt !== null && now - offeredAt < OFFER_HOLD_HOURS * 3600000) continue; // holding another recent offer\n  const email = String(row.email || '').trim();\n  const phone = String(row.phone || '').trim();\n  const emailOk = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);\n  const phoneOk = phone.replace(/\\D/g, '').length >= 10;\n  if (!emailOk && !phoneOk) continue;\n  const wanted = norm(row.service);\n  if (slotService && wanted && wanted !== 'any' && wanted !== slotService) continue;\n  const earliest = ymd(row.earliest_date);\n  const latest = ymd(row.latest_date);\n  if (earliest && slotDay < earliest) continue;\n  if (latest && slotDay > latest) continue;\n  const joined = ms(row.joined_at);\n  candidates.push({ row, id, email: emailOk ? email : '', phone: phoneOk ? phone : '', emailOk, phoneOk, joined: joined === null ? Number.MAX_SAFE_INTEGER : joined });\n}\ncandidates.sort((a, b) => a.joined - b.joined || a.id.localeCompare(b.id));\n\nconst base = slot.bookingLinkBase.replace(/\\/$/, '');\nreturn candidates.slice(0, MAX_OFFERS_PER_SLOT).map((c, i) => {\n  const name = String(c.row.customer_name || c.row.name || '').trim();\n  const sep = base.includes('?') ? '&' : '?';\n  return { json: {\n    waitlistId: c.id,\n    name: name || 'there',\n    firstName: (name || 'there').split(/\\s+/)[0],\n    email: c.email,\n    phone: c.phone,\n    hasEmail: c.emailOk,\n    hasPhone: c.phoneOk,\n    position: i + 1,\n    slotId: slot.slotId,\n    slotStart: slot.slotStart,\n    slotLabel: slot.slotLabel,\n    service: slot.service || String(c.row.service || '').trim() || 'your appointment',\n    claimLink: base + sep + 'slot=' + encodeURIComponent(slot.slotId) + '&wl=' + encodeURIComponent(c.id),\n    business: String(c.row.business_name || '').trim() || slot.business,\n    ownerEmail: String(c.row.owner_email || '').trim() || slot.ownerEmail\n  } };\n});\n"
+      },
+      "id": "match-waitlist",
+      "name": "Match Waitlist To Open Slot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has-email",
+              "leftValue": "={{$json.hasEmail}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-email",
+      "name": "IF Has Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1460,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has-phone",
+              "leftValue": "={{$json.hasPhone}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-phone",
+      "name": "IF Has Phone?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1460,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "hello@YOURDOMAIN.com",
+        "toEmail": "={{$json.email}}",
+        "subject": "={{'An opening on ' + $json.slotLabel + ' at ' + $json.business}}",
+        "html": "=<p>Hi {{$json.firstName}},</p><p>An appointment time just opened up at {{$json.business}}: <strong>{{$json.slotLabel}}</strong> ({{$json.service}}).</p><p>You are on our waitlist for an earlier opening. If you want this time, claim it here: <a href=\"{{$json.claimLink}}\">{{$json.claimLink}}</a>. The first person to claim it gets it.</p><p>{{$json.business}}</p><p style=\"font-size:12px;color:#555\">To leave the waitlist, reply with UNSUBSCRIBE.</p>",
+        "options": {}
+      },
+      "id": "email-offer",
+      "name": "Email — Open Slot Offer",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1720,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "from": "={{$env.TWILIO_FROM || '+15551234567'}}",
+        "to": "={{$json.phone}}",
+        "message": "={{'Hi ' + $json.firstName + ', an opening just came up at ' + $json.business + ': ' + $json.slotLabel + ' (' + $json.service + '). Claim it here: ' + $json.claimLink + ' First to claim gets it. Reply STOP to leave the waitlist.'}}"
+      },
+      "id": "sms-offer",
+      "name": "Twilio SMS — Open Slot Offer",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1720,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WAITLIST_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Waitlist"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "waitlist_id"
+          ],
+          "value": {
+            "waitlist_id": "={{$('Match Waitlist To Open Slot').item.json.waitlistId}}",
+            "status": "offered",
+            "offered_slot_id": "={{$('Match Waitlist To Open Slot').item.json.slotId}}",
+            "offered_at": "={{$now.toISO()}}"
+          }
+        },
+        "options": {}
+      },
+      "id": "sheets-offered",
+      "name": "Sheets — Mark Offered",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1980,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "waitlist-claim",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-claim",
+      "name": "Webhook — Slot Claimed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        560
+      ],
+      "webhookId": "demo-waitlist-claim"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' && !Array.isArray(raw.body) ? raw.body : raw;\nconst q = raw.query && typeof raw.query === 'object' ? raw.query : {};\nconst pick = (...keys) => {\n  for (const src of [body, q]) for (const k of keys) { const v = String(src[k] ?? '').trim(); if (v) return v; }\n  return '';\n};\nconst slotId = pick('slot_id', 'slot');\nconst waitlistId = pick('waitlist_id', 'wl');\nreturn [{ json: {\n  slotId, waitlistId,\n  isValidClaim: Boolean(slotId && waitlistId),\n  claimedAt: new Date().toISOString()\n} }];\n"
+      },
+      "id": "parse-claim",
+      "name": "Parse Claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WAITLIST_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Waitlist"
+        },
+        "options": {}
+      },
+      "id": "sheets-read-claim",
+      "name": "Sheets — Read Waitlist For Claim",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        680,
+        560
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const claim = $('Parse Claim').first().json;\nconst rows = $input.all().map(i => i.json || {});\nconst entry = rows.find(r => String(r.waitlist_id || '').trim() === claim.waitlistId);\nconst alreadyClaimedBy = rows.find(r => String(r.claimed_slot_id || '').trim() === claim.slotId);\nlet result = 'invalid';\nif (claim.isValidClaim) {\n  if (!entry) result = 'not_found';\n  else if (alreadyClaimedBy && String(alreadyClaimedBy.waitlist_id || '').trim() === claim.waitlistId) result = 'already_claimed_by_you';\n  else if (alreadyClaimedBy) result = 'slot_taken';\n  else if (String(entry.offered_slot_id || '').trim() !== claim.slotId) result = 'not_offered';\n  else result = 'claimed';\n}\nconst accepted = result === 'claimed';\nreturn [{ json: {\n  ...claim,\n  result,\n  accepted,\n  customerName: entry ? String(entry.customer_name || entry.name || '').trim() : '',\n  email: entry ? String(entry.email || '').trim() : '',\n  phone: entry ? String(entry.phone || '').trim() : '',\n  service: entry ? String(entry.service || '').trim() : '',\n  ownerEmail: (entry && String(entry.owner_email || '').trim()) || 'owner@YOURDOMAIN.com',\n  message: {\n    claimed: 'Thanks, the open slot is yours. We will confirm the booking shortly.',\n    already_claimed_by_you: 'You already claimed this slot.',\n    slot_taken: 'Sorry, this slot has already been claimed.',\n    not_offered: 'This slot was not offered to this waitlist entry.',\n    not_found: 'Waitlist entry not found.',\n    invalid: 'A slot and waitlist id are required.'\n  }[result]\n} }];\n"
+      },
+      "id": "decide-claim",
+      "name": "Decide Claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "claim-accepted",
+              "leftValue": "={{$json.accepted}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-claim",
+      "name": "IF Claim Accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WAITLIST_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Waitlist"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "waitlist_id"
+          ],
+          "value": {
+            "waitlist_id": "={{$json.waitlistId}}",
+            "status": "claimed",
+            "claimed_slot_id": "={{$json.slotId}}",
+            "claimed_at": "={{$json.claimedAt}}"
+          }
+        },
+        "options": {}
+      },
+      "id": "sheets-claimed",
+      "name": "Sheets — Mark Claimed",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1460,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "hello@YOURDOMAIN.com",
+        "toEmail": "={{$('Decide Claim').first().json.ownerEmail}}",
+        "subject": "={{'Waitlist filled open slot ' + $('Decide Claim').first().json.slotId}}",
+        "html": "=<p>A waitlist customer claimed an open slot.</p><p>Slot: {{$('Decide Claim').first().json.slotId}}<br/>Waitlist entry: {{$('Decide Claim').first().json.waitlistId}}<br/>Name: {{$('Decide Claim').first().json.customerName}}<br/>Email: {{$('Decide Claim').first().json.email}}<br/>Phone: {{$('Decide Claim').first().json.phone}}<br/>Service: {{$('Decide Claim').first().json.service}}</p><p>Move their booking to this time in your calendar.</p>",
+        "options": {}
+      },
+      "id": "email-owner-claim",
+      "name": "Email — Owner Slot Filled Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1720,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WAITLIST_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Waitlist"
+        },
+        "options": {}
+      },
+      "id": "sheets-read-close",
+      "name": "Sheets — Read Waitlist To Close Offers",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1980,
+        480
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const claim = $('Decide Claim').first().json;\nconst rows = $input.all().map(i => i.json || {});\nif (!claim.accepted) return [];\nreturn rows\n  .filter(r => String(r.offered_slot_id || '').trim() === claim.slotId && String(r.waitlist_id || '').trim() !== claim.waitlistId)\n  .filter(r => String(r.status || '').trim().toLowerCase() === 'offered')\n  .map(r => ({ json: { waitlist_id: String(r.waitlist_id).trim(), status: 'waiting', offered_slot_id: '' } }));\n"
+      },
+      "id": "close-others",
+      "name": "Close Other Offers For Slot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WAITLIST_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Waitlist"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "waitlist_id"
+          ],
+          "value": {
+            "waitlist_id": "={{$json.waitlist_id}}",
+            "status": "waiting",
+            "offered_slot_id": ""
+          }
+        },
+        "options": {}
+      },
+      "id": "sheets-return",
+      "name": "Sheets — Return Others To Waiting",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2500,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: $('Decide Claim').first().json.accepted, result: $('Decide Claim').first().json.result, message: $('Decide Claim').first().json.message } }}",
+        "options": {}
+      },
+      "id": "respond-claim",
+      "name": "Respond to Claim Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2760,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "waitlist-reply",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-reply",
+      "name": "Webhook — Waitlist Reply",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        900
+      ],
+      "webhookId": "demo-waitlist-reply"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' && !Array.isArray(raw.body) ? raw.body : raw;\nconst fromRaw = String(body.From || body.from || body.phone || body.FromNumber || '').trim();\nconst emailField = String(body.email || body.from_email || body.FromEmail || body.sender || '').trim();\nconst emailFromFrom = fromRaw.includes('@') ? fromRaw : '';\nconst phone = emailFromFrom ? '' : fromRaw;\nconst email = (emailField || emailFromFrom).toLowerCase();\nconst text = String(body.Body || body.body || body.Message || body.text || body.reply || '').trim();\nconst STOP_WORDS = new Set(['stop', 'stopall', 'unsubscribe', 'cancel', 'end', 'quit', 'optout', 'opt out', 'remove']);\nconst normalized = text.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst isStop = STOP_WORDS.has(normalized) || /^(stop|unsubscribe)\\b/.test(normalized) || body.unsubscribe === true;\nreturn [{\n  json: {\n    event: 'waitlist_reply',\n    waitlistId: String(body.waitlist_id || body.wl || '').trim(),\n    name: String(body.name || body.customer_name || '').trim(),\n    phone,\n    phoneDigits: phone.replace(/\\D/g, '').slice(-10),\n    email,\n    reply: text,\n    isStop,\n    ownerEmail: String(body.owner_email || 'owner@YOURDOMAIN.com').trim(),\n    receivedAt: new Date().toISOString()\n  }\n}];\n"
+      },
+      "id": "parse-reply",
+      "name": "Parse Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WAITLIST_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Waitlist"
+        },
+        "options": {}
+      },
+      "id": "sheets-read-reply",
+      "name": "Sheets — Read Waitlist For Reply",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        680,
+        900
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const reply = $('Parse Reply').first().json;\nconst rows = $input.all().map(i => i.json || {});\nfunction digits(v) { return String(v || '').replace(/\\D/g, '').slice(-10); }\nlet match = null;\nfor (const row of rows) {\n  const rowId = String(row.waitlist_id || '').trim();\n  const rowEmail = String(row.email || '').trim().toLowerCase();\n  const rowDigits = digits(row.phone);\n  if (reply.waitlistId && rowId && reply.waitlistId === rowId) { match = row; break; }\n  if (reply.email && rowEmail && reply.email === rowEmail) { match = row; break; }\n  if (reply.phoneDigits && rowDigits && reply.phoneDigits === rowDigits) { match = row; break; }\n}\nconst matched = Boolean(match);\nreturn [{\n  json: {\n    ...reply,\n    matched,\n    matchedWaitlistId: matched ? String(match.waitlist_id || '').trim() : '',\n    matchedName: matched ? String(match.customer_name || match.name || '').trim() : '',\n    shouldOptOut: matched && reply.isStop && Boolean(String(match.waitlist_id || '').trim()),\n    ownerEmail: (matched && String(match.owner_email || '').trim()) || reply.ownerEmail\n  }\n}];\n"
+      },
+      "id": "match-reply",
+      "name": "Match Reply To Waitlist Entry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "hello@YOURDOMAIN.com",
+        "toEmail": "={{$json.ownerEmail}}",
+        "subject": "={{$json.isStop ? 'Waitlist customer opted out' : 'Waitlist customer replied'}}",
+        "html": "=<p>A waitlist customer replied.</p><p>Waitlist entry: {{$json.matchedWaitlistId || $json.waitlistId}}<br/>Name: {{$json.matchedName || $json.name}}<br/>Phone: {{$json.phone}}<br/>Email: {{$json.email}}<br/>Found on sheet: {{$json.matched ? 'yes' : 'no'}}<br/>STOP / opt-out: {{$json.isStop ? 'yes' : 'no'}}</p><p>Reply:</p><p>{{$json.reply}}</p>{{$json.shouldOptOut ? '<p>The row was marked opted_out and removed from the waitlist.</p>' : ''}}",
+        "options": {}
+      },
+      "id": "email-owner-reply",
+      "name": "Email — Owner Reply Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1200,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "stop",
+              "leftValue": "={{$json.shouldOptOut}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-stop",
+      "name": "IF STOP Reply And Matched?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1460,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WAITLIST_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Waitlist"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "waitlist_id"
+          ],
+          "value": {
+            "waitlist_id": "={{$json.matchedWaitlistId}}",
+            "opted_out": "yes",
+            "status": "removed"
+          }
+        },
+        "options": {}
+      },
+      "id": "sheets-optout",
+      "name": "Sheets — Mark Opted Out",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1720,
+        820
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, event: 'waitlist_reply', optedOut: $('Match Reply To Waitlist Entry').first().json.shouldOptOut } }}",
+        "options": {}
+      },
+      "id": "respond-reply",
+      "name": "Respond to Reply Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        900
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook — Appointment Cancelled": {
+      "main": [
+        [
+          {
+            "node": "Parse Cancellation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Cancellation": {
+      "main": [
+        [
+          {
+            "node": "IF Valid Cancellation?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Valid Cancellation?": {
+      "main": [
+        [
+          {
+            "node": "Sheets — Read Waitlist",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Sheets — Read Waitlist": {
+      "main": [
+        [
+          {
+            "node": "Match Waitlist To Open Slot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Waitlist To Open Slot": {
+      "main": [
+        [
+          {
+            "node": "IF Has Email?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "IF Has Phone?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Has Email?": {
+      "main": [
+        [
+          {
+            "node": "Email — Open Slot Offer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "IF Has Phone?": {
+      "main": [
+        [
+          {
+            "node": "Twilio SMS — Open Slot Offer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Email — Open Slot Offer": {
+      "main": [
+        [
+          {
+            "node": "Sheets — Mark Offered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Twilio SMS — Open Slot Offer": {
+      "main": [
+        [
+          {
+            "node": "Sheets — Mark Offered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook — Slot Claimed": {
+      "main": [
+        [
+          {
+            "node": "Parse Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Claim": {
+      "main": [
+        [
+          {
+            "node": "Sheets — Read Waitlist For Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets — Read Waitlist For Claim": {
+      "main": [
+        [
+          {
+            "node": "Decide Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide Claim": {
+      "main": [
+        [
+          {
+            "node": "IF Claim Accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Claim Accepted?": {
+      "main": [
+        [
+          {
+            "node": "Sheets — Mark Claimed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Claim Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets — Mark Claimed": {
+      "main": [
+        [
+          {
+            "node": "Email — Owner Slot Filled Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email — Owner Slot Filled Alert": {
+      "main": [
+        [
+          {
+            "node": "Sheets — Read Waitlist To Close Offers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets — Read Waitlist To Close Offers": {
+      "main": [
+        [
+          {
+            "node": "Close Other Offers For Slot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Close Other Offers For Slot": {
+      "main": [
+        [
+          {
+            "node": "Sheets — Return Others To Waiting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets — Return Others To Waiting": {
+      "main": [
+        [
+          {
+            "node": "Respond to Claim Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook — Waitlist Reply": {
+      "main": [
+        [
+          {
+            "node": "Parse Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Reply": {
+      "main": [
+        [
+          {
+            "node": "Sheets — Read Waitlist For Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets — Read Waitlist For Reply": {
+      "main": [
+        [
+          {
+            "node": "Match Reply To Waitlist Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Reply To Waitlist Entry": {
+      "main": [
+        [
+          {
+            "node": "Email — Owner Reply Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email — Owner Reply Alert": {
+      "main": [
+        [
+          {
+            "node": "IF STOP Reply And Matched?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF STOP Reply And Matched?": {
+      "main": [
+        [
+          {
+            "node": "Sheets — Mark Opted Out",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Reply Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets — Mark Opted Out": {
+      "main": [
+        [
+          {
+            "node": "Respond to Reply Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "versionId": "1",
+  "tags": [
+    {
+      "name": "portfolio"
+    },
+    {
+      "name": "cancellation-waitlist"
+    }
+  ],
+  "active": false,
+  "description": "Offers cancelled service appointments to eligible customers on a Google Sheets waitlist, records the first valid claim, and handles opt-out replies. Demo build, not a client result."
+}

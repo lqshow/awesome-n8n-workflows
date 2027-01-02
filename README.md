@@ -62,6 +62,14 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Cancellation Waitlist and Slot Filler](./workflows/cancellation-waitlist/)
+
+Offers cancelled appointments to eligible customers on a Google Sheets waitlist and records the first valid claim. From our free, MIT-licensed [n8n-service-business-workflows](https://github.com/Basileion/n8n-service-business-workflows) repository. Demo build, not a client result.
+
+**Key Features**: Checks service and date preferences, skips opted-out customers, accepts only the first valid claim, and notifies the business owner.
+
+**Tech Stack**: n8n + Google Sheets + email + optional Twilio SMS.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:
