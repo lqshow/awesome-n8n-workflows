@@ -62,6 +62,10 @@ Five self-hosted n8n workflows covering payment webhooks, AI SEO brief generatio
 
 **Tech Stack**: n8n built-in nodes + OpenAI-compatible LLM APIs + Telegram Bot API + Google Sheets + Notion API + OpenClaw Gateway. MIT-licensed upstream stack at [tunguyen1993/vn-ai-vps-stack](https://github.com/tunguyen1993/vn-ai-vps-stack).
 
+### [Weekly AI-Crawler & `/llms.txt` Monitor](./workflows/ai-crawler-llms-txt-monitor/)
+
+Scheduled Monday monitor checking `/feed.xml`, `/llms.txt` (HTML soft-404 traps & `# H1`), and `/robots.txt` AI crawler rules (`GPTBot`, `OAI-SearchBot`, `ClaudeBot`, `PerplexityBot`) with Slack/webhook alerts.
+
 ## Contributing
 
 Contributions are welcome! Please ensure your submission includes:

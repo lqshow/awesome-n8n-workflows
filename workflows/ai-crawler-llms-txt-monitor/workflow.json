@@ -1,0 +1,152 @@
+{
+  "name": "EntitySignal Weekly AI-Crawler & llms.txt Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [1],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Weekly Monday 09:00 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://example.com/feed.xml",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "fetch-feed",
+      "name": "Check RSS Feed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 200]
+    },
+    {
+      "parameters": {
+        "url": "https://example.com/llms.txt",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "fetch-llms",
+      "name": "Check /llms.txt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 380]
+    },
+    {
+      "parameters": {
+        "url": "https://example.com/robots.txt",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "fetch-robots",
+      "name": "Check /robots.txt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 560]
+    },
+    {
+      "parameters": {
+        "jsCode": "const llms = $('Check /llms.txt').first().json;\nconst robots = $('Check /robots.txt').first().json;\nconst feed = $('Check RSS Feed').first().json;\n\nconst issues = [];\nconst llmsBody = String(llms.body || '');\nconst llmsCt = String((llms.headers && llms.headers['content-type']) || '').toLowerCase();\nif (llms.statusCode !== 200) issues.push(`/llms.txt returned HTTP ${llms.statusCode}`);\nif (llmsCt.includes('text/html') || /^\\s*<!doctype/i.test(llmsBody)) issues.push('/llms.txt HTML soft-404 trap detected');\nif (!/^#\\s+\\S/.test(llmsBody.trimStart())) issues.push('/llms.txt missing leading # H1 heading');\n\nif (robots.statusCode !== 200) issues.push(`/robots.txt returned HTTP ${robots.statusCode}`);\nconst robotsBody = String(robots.body || '');\nif (/User-agent:\\s*(GPTBot|OAI-SearchBot|ClaudeBot|PerplexityBot)[\\s\\S]{0,80}Disallow:\\s*\\/\\s*$/im.test(robotsBody)) {\n  issues.push('Possible AI crawler Disallow: / in /robots.txt');\n}\n\nif (feed.statusCode !== 200) issues.push(`/feed.xml returned HTTP ${feed.statusCode}`);\n\nreturn [{ json: { ok: issues.length === 0, issues, checkedAt: new Date().toISOString(), caveat: 'AI answer engines are probabilistic — crawler readiness improves machine readability without guaranteeing rankings.' } }];"
+      },
+      "id": "evaluate-checks",
+      "name": "Evaluate AI Readiness",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 380]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.ok }}",
+              "value2": false
+            }
+          ]
+        }
+      },
+      "id": "if-issue",
+      "name": "If Issue Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 380]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hooks.slack.com/services/REPLACE_ME/REPLACE_ME/REPLACE_ME",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: 'EntitySignal AI-Crawler Monitor Alert (' + $json.checkedAt + '):\\n- ' + $json.issues.join('\\n- ') + '\\nCheck: https://example.com/' }) }}",
+        "options": {}
+      },
+      "id": "slack-alert",
+      "name": "Send Slack/Webhook Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1160, 360]
+    }
+  ],
+  "connections": {
+    "Weekly Monday 09:00 UTC": {
+      "main": [
+        [
+          { "node": "Check RSS Feed", "type": "main", "index": 0 },
+          { "node": "Check /llms.txt", "type": "main", "index": 0 },
+          { "node": "Check /robots.txt", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Check RSS Feed": {
+      "main": [[{ "node": "Evaluate AI Readiness", "type": "main", "index": 0 }]]
+    },
+    "Check /llms.txt": {
+      "main": [[{ "node": "Evaluate AI Readiness", "type": "main", "index": 0 }]]
+    },
+    "Check /robots.txt": {
+      "main": [[{ "node": "Evaluate AI Readiness", "type": "main", "index": 0 }]]
+    },
+    "Evaluate AI Readiness": {
+      "main": [[{ "node": "If Issue Found", "type": "main", "index": 0 }]]
+    },
+    "If Issue Found": {
+      "main": [[{ "node": "Send Slack/Webhook Alert", "type": "main", "index": 0 }], []]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
